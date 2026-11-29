@@ -19,7 +19,7 @@ async function recipientFor(doc) {
 }
 
 // The client's phone for WhatsApp: the one on the document, else the primary contact, else their app login.
-async function phoneFor(doc) {
+async function phoneFor0(doc) {
   const digits = (v) => String(v || '').replace(/[^\d+]/g, '');
   if (digits(doc.bill_to_phone).replace(/\D/g, '').length >= 9) return digits(doc.bill_to_phone);
   if (doc.client) {
@@ -32,4 +32,17 @@ async function phoneFor(doc) {
   return '';
 }
 
-module.exports = { realEmail, splitList, recipientFor, phoneFor };
+// WhatsApp (wa.me) needs the international form with no + or spaces: 0788… and 788… become 250788…
+function waNumber(v) {
+  let d = String(v || '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.length === 10 && d.startsWith('0')) d = `250${d.slice(1)}`;
+  else if (d.length === 9) d = `250${d}`;
+  return d.length >= 9 ? d : '';
+}
+
+async function phoneFor(doc) {
+  return waNumber(await phoneFor0(doc));
+}
+
+module.exports = { realEmail, splitList, recipientFor, phoneFor, waNumber };

@@ -10,6 +10,7 @@ const { storeFile } = require('../files');
 const { notifyRoles } = require('../notify');
 const { sendEmail } = require('../mailer');
 const { issueTempPassword, TEMP_HOURS } = require('../staffAccess');
+const { waNumber } = require('../clientContact');
 const { requireAuth } = require('../auth');
 
 const router = express.Router();
@@ -189,7 +190,7 @@ router.post('/applications/:id/staff-password', requireAuth, async (req, res) =>
     if (!app.email) return res.status(400).json({ message: 'This applicant has no email address on the application.' });
     const issued = await issueTempPassword(app.email);
     if (!issued) return res.status(400).json({ message: 'No staff account exists for this applicant yet. Re-approve or contact the system administrator.' });
-    const digits = String(app.phone || '').replace(/\D/g, '');
+    const digits = waNumber(app.phone);
     res.json({
       email: app.email,
       password: issued.password,
