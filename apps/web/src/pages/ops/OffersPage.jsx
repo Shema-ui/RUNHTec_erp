@@ -4,7 +4,7 @@ import { Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 import PortalLayout from '@/layouts/PortalLayout';
 import pb from '@/lib/pocketbaseClient';
 import { useToast } from '@/hooks/use-toast';
-import { Field, inputCls, textareaCls, btnPrimary } from '@/components/erp/kit';
+import { Field, inputCls, textareaCls, btnPrimary, todayISO } from '@/components/erp/kit';
 import InviteOffersButton from '@/components/erp/InviteOffersButton';
 import { SERVICE_CATEGORIES, serviceLabel } from '@/lib/projects';
 
@@ -170,6 +170,10 @@ function ManageProject({ p, expanded, onToggle, onSaved, toast }) {
   const loadOffers = () => pb.get(`/api/offers/project/${p.id}`).then(setOffers).catch(() => setOffers([]));
   useEffect(() => { if (expanded) loadOffers(); }, [expanded]);
   const save = async () => {
+    if (f.offers_open && f.offer_deadline && f.offer_deadline < todayISO()) {
+      toast({ title: 'Choose a later closing date', description: 'The closing date has already passed, so workers cannot see this job.', variant: 'destructive' });
+      return;
+    }
     setSaving(true);
     const wasOpen = Number(p.offers_open) === 1;
     try {
@@ -200,6 +204,7 @@ function ManageProject({ p, expanded, onToggle, onSaved, toast }) {
     } catch (e) { toast({ title: 'Could not save', description: e.message, variant: 'destructive' }); }
   };
   const offersOpen = Number(p.offers_open) === 1;
+  const closedByDate = offersOpen && Boolean(p.offer_deadline) && dayText(p.offer_deadline) < todayISO();
   return (
     <li className="rounded-2xl border border-border bg-card p-4 shadow-sm">
       <button type="button" onClick={onToggle} className="flex w-full items-center justify-between gap-2 text-left">
@@ -208,7 +213,7 @@ function ManageProject({ p, expanded, onToggle, onSaved, toast }) {
           <span className="text-xs text-muted-foreground">{p.status}</span>
         </span>
         <span className="flex items-center gap-2">
-          <Pill good={offersOpen}>{offersOpen ? 'Offers open' : 'Offers closed'}</Pill>
+          <Pill good={offersOpen && !closedByDate}>{closedByDate ? 'Deadline passed' : offersOpen ? 'Offers open' : 'Offers closed'}</Pill>
           {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </span>
       </button>
@@ -216,7 +221,9 @@ function ManageProject({ p, expanded, onToggle, onSaved, toast }) {
         <div className="mt-4 space-y-3 border-t border-border pt-4">
           <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={f.offers_open} onChange={set('offers_open')} /> Open this project for offers</label>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Offers close on"><input type="date" className={inputCls} value={f.offer_deadline} onChange={set('offer_deadline')} /></Field>
+            <Field label="Offers close on" hint={f.offer_deadline && f.offer_deadline < todayISO() ? 'This date has already passed, so workers cannot see the job. Choose today or a later date.' : undefined}>
+              <input type="date" className={inputCls} value={f.offer_deadline} onChange={set('offer_deadline')} />
+            </Field>
             <Field label="People needed"><input type="number" min="0" className={inputCls} value={f.positions_needed} onChange={set('positions_needed')} /></Field>
           </div>
           <Field label="Skills wanted" hint="Optional. Everyone is told about the job; workers with these skills are marked as a match.">

@@ -48,6 +48,9 @@ export default function TechnicianDashboard({ user }) {
   const [data, setData] = useState(null);
   const [cardCount, setCardCount] = useState(null);
   useEffect(() => { pb.workHistory.me().then((r) => setCardCount((r.items || []).length)).catch(() => setCardCount(0)); }, []);
+  // Open jobs this person can still offer for (including ones posted before they joined).
+  const [openJobs, setOpenJobs] = useState([]);
+  useEffect(() => { pb.get('/api/offers/open').then((r) => setOpenJobs(Array.isArray(r) ? r : [])).catch(() => setOpenJobs([])); }, []);
   const isLead = user?.role === 'lead_technician';
 
   useEffect(() => {
@@ -128,6 +131,23 @@ export default function TechnicianDashboard({ user }) {
                 </li>
               );
             })}
+          </ul>
+        </section>
+      )}
+
+      {openJobs.length > 0 && (
+        <section className="rounded-2xl border border-primary/30 bg-primary/5 p-5 shadow-sm">
+          <h3 className="font-display text-base font-bold text-foreground">Open jobs you can offer for</h3>
+          <ul className="mt-2 divide-y divide-border">
+            {openJobs.slice(0, 5).map((j) => (
+              <li key={j.id} className="flex items-center justify-between gap-3 py-3">
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold text-foreground">{j.title}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{[j.offer_skills_names, j.offer_deadline ? `Closes ${fmtDate(j.offer_deadline)}` : ''].filter(Boolean).join(' · ')}</span>
+                </span>
+                <Link to="/offers" className="shrink-0 text-sm font-semibold text-primary">{j.my ? (j.my.status === 'offered' ? 'Interested' : 'Change answer') : 'Offer'}</Link>
+              </li>
+            ))}
           </ul>
         </section>
       )}
