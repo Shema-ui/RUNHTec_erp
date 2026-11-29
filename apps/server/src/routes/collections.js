@@ -62,6 +62,7 @@ const { announceApplicationStatus } = require('./applicationEmails');
 const { spendForPayment, rewardForPayment, CREDIT_METHOD } = require('../referrals');
 const { commissionsHook } = require('../commissions');
 const { syncInvoicePayments } = require('../invoicePayments');
+const { sendReceiptIfFullyPaid } = require('../receipts');
 
 const router = express.Router();
 
@@ -670,6 +671,7 @@ router.patch('/:name/records/:id', collectionMiddleware, requireAuth, upload.any
     }
     if (req.collectionName === 'quotations' && before.status !== 'accepted' && rows[0].status === 'accepted') await activateLead(rows[0].client);
     if (req.collectionName === 'rfqs') await tellClientAboutRequest(before, rows[0]).catch(() => {});
+    if (req.collectionName === 'invoices' && before.status !== 'paid' && rows[0].status === 'paid') await sendReceiptIfFullyPaid(rows[0].project);
     if (req.collectionName === 'invoices' && before.status !== 'sent' && rows[0].status === 'sent') await notifyClient(rows[0].client, 'invoice', `New invoice ${rows[0].invoice_number} is available in your portal.`, '/portal');
     if (req.collectionName === 'project_photos' && !Number(before.shared) && Number(rows[0].shared)) await alertClientPhotos(rows[0]);
     if (req.collectionName === 'project_assignments') await putContractorOnSite(rows[0], req.user);

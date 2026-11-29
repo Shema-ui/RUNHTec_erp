@@ -149,6 +149,9 @@ async function runMigrations() {
 
     // Lead technician of a project (a user account), who logs the crew's days on site
     await ensureColumn(conn, 'projects', 'lead_technician', 'VARCHAR(20) DEFAULT NULL');
+    // Receipt sent to the client once the project is fully paid
+    await ensureColumn(conn, 'projects', 'receipt_sent_at', 'DATETIME NULL');
+    await ensureColumn(conn, 'projects', 'receipt_sent_to', 'VARCHAR(255) NULL');
     await ensureColumn(conn, 'project_costs', 'recorded_by', 'VARCHAR(20) DEFAULT NULL');
     // Receipt photo or PDF, and the accountant's approval of the entry.
     await ensureColumn(conn, 'project_costs', 'receipt', 'VARCHAR(20) DEFAULT NULL');
