@@ -73,25 +73,50 @@ export default function ContractorLoginCard({ contractor, onChanged }) {
 
 function CreateLoginDialog({ open, contractor, onClose, onCreated }) {
   const { toast } = useToast();
-  const [f, setF] = useState({ email: '', role: 'technician', password: '' });
+  const [f, setF] = useState({ email: '', role: 'technician' });
   const [saving, setSaving] = useState(false);
-  useEffect(() => { if (open) setF({ email: contractor.email || '', role: 'technician', password: '' }); }, [open]);
+  const [issued, setIssued] = useState(null); // { id, email, password } shown once
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { if (open) { setF({ email: contractor.email || '', role: 'technician' }); setIssued(null); setCopied(false); } }, [open]);
+
+  // Closing after the login exists links it to this contractor.
+  const finish = () => { if (issued) onCreated(issued.id); setIssued(null); onClose(); };
+
   const save = async () => {
-    if (!f.email.trim() || f.password.length < 8) { toast({ title: 'Enter an email and a temporary password of at least 8 characters', variant: 'destructive' }); return; }
+    if (!f.email.trim()) { toast({ title: 'Enter an email address', variant: 'destructive' }); return; }
     setSaving(true);
     try {
       const u = await pb.collection('users').create({
         name: contractor.full_name, email: f.email.trim(), phone: contractor.phone || '', role: f.role,
         department: contractor.department || 'technical', job_title: '', status: 'active', verified: true,
-        can_upload_documents: 0, profile_completed: 0, password: f.password, passwordConfirm: f.password,
+        can_upload_documents: 0, profile_completed: 0,
       });
-      toast({ title: 'Login created', description: `Give ${contractor.full_name} the email and temporary password. They will fill in their profile at first sign-in.` });
-      onCreated(u.id); onClose();
+      setIssued({ id: u.id, email: f.email.trim(), password: u.generated_password });
     } catch (e) { toast({ title: 'Could not create the login', description: e.message, variant: 'destructive' }); }
     finally { setSaving(false); }
   };
+
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(`RUNHTec sign-in. Email: ${issued.email} Password: ${issued.password}`); setCopied(true); } catch { setCopied(false); }
+  };
+
+  if (issued) {
+    return (
+      <Modal open={open} onClose={finish} title={`Login created for ${contractor.full_name}`} description="Give them this now. The password is shown only once and works for 72 hours. They fill in their profile at first sign-in.">
+        <div className="space-y-3 rounded-md border border-border bg-muted/40 p-4 text-sm">
+          <p><span className="text-muted-foreground">Email:</span> <strong className="break-all">{issued.email}</strong></p>
+          <p><span className="text-muted-foreground">Password:</span> <strong className="select-all font-mono text-base">{issued.password || '(not returned, use Reset password)'}</strong></p>
+          {issued.password && <button className={btnLine} onClick={copy}>{copied ? 'Copied' : 'Copy sign-in details'}</button>}
+        </div>
+        <div className="mt-4 flex justify-end">
+          <button className={btnPrimary} onClick={finish}>Done</button>
+        </div>
+      </Modal>
+    );
+  }
+
   return (
-    <Modal open={open} onClose={onClose} title={`ERP login for ${contractor.full_name}`} description="They sign in with this email and the temporary password, then complete their profile.">
+    <Modal open={open} onClose={onClose} title={`ERP login for ${contractor.full_name}`} description="A temporary password is created automatically. You will see it once the login is created.">
       <div className="space-y-4">
         <Field label="Email" required><input type="email" className={inputCls} value={f.email} onChange={(e) => setF((p) => ({ ...p, email: e.target.value }))} /></Field>
         <Field label="Role">
@@ -99,7 +124,6 @@ function CreateLoginDialog({ open, contractor, onClose, onCreated }) {
             <option value="technician">Technician</option><option value="lead_technician">Lead Technician</option>
           </select>
         </Field>
-        <Field label="Temporary password" required hint="At least 8 characters"><input className={inputCls} value={f.password} onChange={(e) => setF((p) => ({ ...p, password: e.target.value }))} /></Field>
         <div className="flex justify-end gap-2">
           <button className={btnLine} onClick={onClose}>Cancel</button>
           <button className={btnPrimary} onClick={save} disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} Create login</button>

@@ -84,7 +84,7 @@ async function getReceipt(projectId) {
   };
 }
 
-// Emails the receipt. Sends once per project unless force is set (manual resend).
+// Emails the receipt when staff confirm. Sends once per project unless force is set (resend).
 async function sendProjectReceipt(projectId, { force = false } = {}) {
   const d = await receiptData(projectId);
   if (!d || !d.fullyPaid) return { sent: false, reason: 'not_paid' };
@@ -99,15 +99,4 @@ async function sendProjectReceipt(projectId, { force = false } = {}) {
   return { sent: true, to };
 }
 
-// Called whenever an invoice becomes paid. Does nothing until every invoice on the project is paid.
-async function sendReceiptIfFullyPaid(projectId) {
-  if (!projectId) return { sent: false, reason: 'no_project' };
-  try {
-    return await sendProjectReceipt(projectId);
-  } catch (err) {
-    console.error('receipt email failed:', err.message);
-    return { sent: false, reason: 'error' };
-  }
-}
-
-module.exports = { getReceipt, sendProjectReceipt, sendReceiptIfFullyPaid };
+module.exports = { getReceipt, sendProjectReceipt };
