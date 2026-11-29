@@ -5,8 +5,8 @@ import { Card, btnPrimary, btnLine } from '@/components/erp/kit';
 import { formatMoney } from '@/lib/money';
 import { Mail, MessageCircle, CheckCircle2 } from 'lucide-react';
 
-// Shown on a project once every invoice on it is paid.
-// Email is sent automatically; WhatsApp opens a ready message for staff to send.
+// Shown on a project once every invoice on it is paid. Nothing is sent until staff press a button.
+// WhatsApp opens a ready message for staff to send.
 export default function ReceiptCard({ projectId }) {
   const { toast } = useToast();
   const [r, setR] = useState(null);
@@ -43,13 +43,13 @@ export default function ReceiptCard({ projectId }) {
       {r.emailed_at ? (
         <p className="mt-2 flex items-center gap-2 text-sm text-blue-900"><CheckCircle2 className="h-4 w-4" /> Emailed to {r.emailed_to} · {sentWhen}</p>
       ) : (
-        <p className="mt-2 text-sm text-muted-foreground">{r.to ? `Not emailed yet. It will be sent to ${r.to}.` : 'No client email on file. Send it on WhatsApp instead.'}</p>
+        <p className="mt-2 text-sm font-medium">{r.to ? `Do you want to send the payment receipt to ${r.to} now?` : 'Do you want to send the payment receipt? There is no client email on file, so use WhatsApp.'}</p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">
         {r.email_enabled && r.to && (
-          <button type="button" className={btnPrimary} disabled={busy} onClick={emailIt}><Mail className="h-4 w-4" /> {r.emailed_at ? 'Email again' : 'Email receipt'}</button>
+          <button type="button" className={btnPrimary} disabled={busy} onClick={emailIt}><Mail className="h-4 w-4" /> {r.emailed_at ? 'Email again' : 'Yes, email the receipt'}</button>
         )}
-        <button type="button" className={btnLine} onClick={openWhatsapp}><MessageCircle className="h-4 w-4" /> Send on WhatsApp</button>
+        <button type="button" className={btnLine} onClick={openWhatsapp}><MessageCircle className="h-4 w-4" /> {r.emailed_at ? 'Send on WhatsApp' : 'Send on WhatsApp instead'}</button>
       </div>
       <p className="mt-2 text-xs text-muted-foreground">WhatsApp opens with the receipt text ready. Press send in WhatsApp to deliver it.</p>
     </Card>
