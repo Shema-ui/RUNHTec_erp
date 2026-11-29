@@ -12,6 +12,7 @@ import { canAccessModule, canUploadDocs } from '@/lib/permissions';
 import SuperDelete from '@/components/erp/SuperDelete';
 import { deleteProjectAssignments } from '@/lib/cleanup';
 import ProjectCostsCard from '@/components/erp/ProjectCostsCard';
+import ReceiptCard from '@/components/erp/ReceiptCard';
 import SiteLogCard from '@/components/erp/SiteLogCard';
 import SitePhotosCard from '@/components/erp/SitePhotosCard';
 import { canSeeCosts } from '@/lib/costing';
@@ -186,6 +187,7 @@ export default function ProjectDetailPage() {
           </Card>
 
           <SitePhotosCard project={p} canAdd={canPhoto} />
+          <ReceiptCard projectId={p.id} />
           {showCosts && <ProjectCostsCard project={p} team={team} fullyPaid={invoices.length > 0 && invoices.every((inv) => {
             const paid = payments.filter((x) => x.invoice === inv.id).reduce((s, x) => s + (Number(x.amount) || 0), 0);
             return paid >= (Number(inv.total) || 0) - 0.5;
