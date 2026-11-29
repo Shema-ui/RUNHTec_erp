@@ -156,7 +156,17 @@ function SkillPicker({ value, onChange }) {
   );
 }
 
-function ManageProject({ p, expanded, onToggle, onSaved, toast }) {
+const STAGE_ORDER = { offered: 0, accepted: 1, invited: 2, declined: 3, withdrawn: 4, not_chosen: 5 };
+// "1 interested · 3 waiting · 1 not available · 1 chosen" for a job.
+function countsLine(c = {}) {
+  const parts = [
+    [c.offered, 'interested'], [c.invited, 'waiting for a reply'], [c.declined, 'not available'],
+    [c.accepted, 'chosen'], [c.not_chosen, 'not chosen'],
+  ].filter(([n]) => Number(n) > 0).map(([n, label]) => `${n} ${label}`);
+  return parts.length ? parts.join(' · ') : 'No offers yet';
+}
+
+function ManageProject({ p, expanded, onToggle, onSaved, toast, counts }) {
   const [f, setF] = useState({
     offers_open: Number(p.offers_open) === 1,
     offer_deadline: dayText(p.offer_deadline),
@@ -210,7 +220,7 @@ function ManageProject({ p, expanded, onToggle, onSaved, toast }) {
       <button type="button" onClick={onToggle} className="flex w-full items-center justify-between gap-2 text-left">
         <span className="min-w-0">
           <span className="block truncate font-semibold">{p.title}</span>
-          <span className="text-xs text-muted-foreground">{p.status}</span>
+          <span className="text-xs text-muted-foreground">{p.status} · {countsLine(counts)}</span>
         </span>
         <span className="flex items-center gap-2">
           <Pill good={offersOpen && !closedByDate}>{closedByDate ? 'Deadline passed' : offersOpen ? 'Offers open' : 'Offers closed'}</Pill>
@@ -236,13 +246,18 @@ function ManageProject({ p, expanded, onToggle, onSaved, toast }) {
           </div>
           <div>
             <p className="mb-2 text-sm font-semibold">Offers</p>
-            {offers === null ? <Spin /> : offers.length === 0 ? <Empty>No one has been invited yet.</Empty> : (
-              <ul className="space-y-2">
-                {offers.map((o) => (
+            {offers === null ? <Spin /> : offers.length === 0 ? <Empty>No one has been invited yet. Press “Invite service offers” to tell everyone.</Empty> : (
+              <>
+                <p className="mb-2 text-xs text-muted-foreground">{countsLine(counts)}</p>
+                <ul className="space-y-2">
+                {[...offers].sort((a, b) => (STAGE_ORDER[a.status] ?? 9) - (STAGE_ORDER[b.status] ?? 9) || Number(b.matches_skills) - Number(a.matches_skills)).map((o) => (
                   <li key={o.id} className="rounded-xl border border-border p-3 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-medium">{o.name}</span>
-                      <Pill good={o.status === 'offered' || o.status === 'accepted'}>{STATUS_LABEL[o.status] || o.status}</Pill>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {o.matches_skills && <Pill good>Matches skills</Pill>}
+                        <Pill good={o.status === 'offered' || o.status === 'accepted'}>{STATUS_LABEL[o.status] || o.status}</Pill>
+                      </div>
                     </div>
                     {o.skills && <p className="text-xs text-muted-foreground">Skills: {o.skills}</p>}
                     {(o.available_from || o.available_to) && <p className="text-xs text-muted-foreground">Available {dayText(o.available_from)} to {dayText(o.available_to)}</p>}
@@ -255,7 +270,8 @@ function ManageProject({ p, expanded, onToggle, onSaved, toast }) {
                     )}
                   </li>
                 ))}
-              </ul>
+                </ul>
+              </>
             )}
           </div>
         </div>
@@ -267,16 +283,21 @@ function ManageProject({ p, expanded, onToggle, onSaved, toast }) {
 function ManageTab({ toast }) {
   const [projects, setProjects] = useState(null);
   const [openId, setOpenId] = useState(null);
-  const load = () => pb.collection('projects').getFullList({ sort: '-created' })
-    .then((rows) => setProjects(rows.filter((r) => !['done', 'cancelled'].includes(r.status))))
-    .catch(() => setProjects([]));
+  const [summary, setSummary] = useState({});
+  const loadSummary = () => pb.get('/api/offers/summary').then(setSummary).catch(() => setSummary({}));
+  const load = () => {
+    loadSummary();
+    return pb.collection('projects').getFullList({ sort: '-created' })
+      .then((rows) => setProjects(rows.filter((r) => !['done', 'cancelled'].includes(r.status))))
+      .catch(() => setProjects([]));
+  };
   useEffect(() => { load(); }, []);
   if (projects === null) return <Spin />;
   if (!projects.length) return <Empty>No active projects.</Empty>;
   return (
     <ul className="space-y-3">
       {projects.map((p) => (
-        <ManageProject key={p.id} p={p} expanded={openId === p.id} onToggle={() => setOpenId(openId === p.id ? null : p.id)} onSaved={load} toast={toast} />
+        <ManageProject key={p.id} p={p} counts={summary[p.id] || {}} expanded={openId === p.id} onToggle={() => setOpenId(openId === p.id ? null : p.id)} onSaved={load} toast={toast} />
       ))}
     </ul>
   );

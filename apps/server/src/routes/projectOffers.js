@@ -258,14 +258,32 @@ router.post('/:project/withdraw', requireAuth, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// Managers: how many people are at each stage, per project (for the counts on each job).
+router.get('/summary', requireAuth, wrap(async (req, res) => {
+  if (!isManager(req.user)) return res.status(403).json({ message: 'Managers only.' });
+  const [rows] = await pool.query('SELECT project, status, COUNT(*) AS n FROM project_offers GROUP BY project, status');
+  const out = {};
+  rows.forEach((r) => {
+    if (!out[r.project]) out[r.project] = {};
+    out[r.project][r.status] = Number(r.n);
+  });
+  res.json(out);
+}));
+
 // Managers: everyone invited to a project and how they answered. Profile skills only, no pay.
+// matches_skills says whether the person's skills match the skills wanted for this job.
 router.get('/project/:project', requireAuth, wrap(async (req, res) => {
   if (!isManager(req.user)) return res.status(403).json({ message: 'Managers only.' });
+  const [[project]] = await pool.query('SELECT offer_skills FROM projects WHERE id = ?', [req.params.project]);
   const [rows] = await pool.query(`SELECT o.id, o.user, o.status, o.interest, o.note, o.available_from, o.available_to, o.role_pref,
     o.responded_at, o.decision_note, u.name FROM project_offers o JOIN users u ON u.id = o.user
     WHERE o.project = ? ORDER BY FIELD(o.status, 'offered', 'accepted', 'invited', 'declined', 'withdrawn', 'not_chosen'), o.responded_at DESC`, [req.params.project]);
   const profiles = await profileByUser();
-  res.json(rows.map((r) => ({ ...r, skills: profiles[r.user]?.label || '' })));
+  res.json(rows.map((r) => ({
+    ...r,
+    skills: profiles[r.user]?.label || '',
+    matches_skills: Boolean(project) && matches(project.offer_skills, profiles[r.user]),
+  })));
 }));
 
 // Managers: choose someone (adds them to the project team) or send a "not chosen" note.
