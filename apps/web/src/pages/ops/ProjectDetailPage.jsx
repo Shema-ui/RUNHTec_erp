@@ -13,6 +13,7 @@ import SuperDelete from '@/components/erp/SuperDelete';
 import { deleteProjectAssignments } from '@/lib/cleanup';
 import ProjectCostsCard from '@/components/erp/ProjectCostsCard';
 import ReceiptCard from '@/components/erp/ReceiptCard';
+import InviteOffersButton from '@/components/erp/InviteOffersButton';
 import SiteLogCard from '@/components/erp/SiteLogCard';
 import SitePhotosCard from '@/components/erp/SitePhotosCard';
 import { canSeeCosts } from '@/lib/costing';
@@ -187,6 +188,12 @@ export default function ProjectDetailPage() {
           </Card>
 
           <SitePhotosCard project={p} canAdd={canPhoto} />
+          {['super_admin', 'admin', 'project_manager'].includes(user?.role) && (
+            <Card title="Service offers">
+              <p className="text-sm text-muted-foreground">Tell everyone registered about this job by email and in the app. Choose who is taken on under Project Offers.</p>
+              <div className="mt-3"><InviteOffersButton projectId={p.id} onDone={loadProject} /></div>
+            </Card>
+          )}
           <ReceiptCard projectId={p.id} />
           {showCosts && <ProjectCostsCard project={p} team={team} fullyPaid={invoices.length > 0 && invoices.every((inv) => {
             const paid = payments.filter((x) => x.invoice === inv.id).reduce((s, x) => s + (Number(x.amount) || 0), 0);

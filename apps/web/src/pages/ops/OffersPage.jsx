@@ -5,6 +5,8 @@ import PortalLayout from '@/layouts/PortalLayout';
 import pb from '@/lib/pocketbaseClient';
 import { useToast } from '@/hooks/use-toast';
 import { Field, inputCls, textareaCls, btnPrimary } from '@/components/erp/kit';
+import InviteOffersButton from '@/components/erp/InviteOffersButton';
+import { SERVICE_CATEGORIES, serviceLabel } from '@/lib/projects';
 
 const MANAGERS = ['super_admin', 'admin', 'project_manager'];
 const STATUS_LABEL = { invited: 'Invited', offered: 'Interested', declined: 'Not available', accepted: 'Chosen', not_chosen: 'Not chosen', withdrawn: 'Withdrawn' };
@@ -43,7 +45,7 @@ function OpenTab({ toast }) {
   };
   const openForm = (p, from) => { setFormFor(p.id); setF(from); };
   if (list === null) return <Spin />;
-  if (!list.length) return <Empty>No projects are open for offers right now. When one matches your skills, it will appear here.</Empty>;
+  if (!list.length) return <Empty>No projects are open for offers right now. New jobs will appear here.</Empty>;
   return (
     <ul className="space-y-3">
       {list.map((p) => {
@@ -54,9 +56,13 @@ function OpenTab({ toast }) {
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="font-display text-base font-bold">{p.title}</p>
-                <p className="text-xs text-muted-foreground">{[p.offer_location, p.offer_deadline ? `Offers close ${dayText(p.offer_deadline)}` : '', Number(p.positions_needed) ? `${p.positions_needed} needed` : ''].filter(Boolean).join(' · ')}</p>
+                <p className="text-xs text-muted-foreground">{[p.offer_deadline ? `Offers close ${dayText(p.offer_deadline)}` : '', Number(p.positions_needed) ? `${p.positions_needed} needed` : ''].filter(Boolean).join(' · ')}</p>
+                {p.offer_skills_names && <p className="mt-1 text-xs text-muted-foreground">Skills wanted: {p.offer_skills_names}</p>}
               </div>
-              {my && <Pill good={offered}>{STATUS_LABEL[my.status] || 'Invited'}</Pill>}
+              <div className="flex flex-wrap items-center gap-2">
+                {p.matches_skills && !my && <Pill good>Matches your skills</Pill>}
+                {my && <Pill good={offered}>{STATUS_LABEL[my.status] || 'Invited'}</Pill>}
+              </div>
             </div>
             {p.offer_summary && <p className="mt-2 whitespace-pre-line text-sm text-foreground/80">{p.offer_summary}</p>}
             {formFor !== p.id && (
@@ -124,13 +130,38 @@ function MineTab({ toast }) {
   );
 }
 
+// Choose skills from a dropdown (the company's service lines). Stored as a comma list.
+function SkillPicker({ value, onChange }) {
+  const selected = String(value || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const options = SERVICE_CATEGORIES.filter((c) => c.value !== 'other' && !selected.includes(c.value));
+  const add = (v) => { if (v) onChange([...selected, v].join(',')); };
+  const remove = (v) => onChange(selected.filter((x) => x !== v).join(','));
+  return (
+    <div className="space-y-2">
+      <select className={inputCls} value="" onChange={(e) => add(e.target.value)} aria-label="Add a skill">
+        <option value="">Choose a skill…</option>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      {selected.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {selected.map((v) => (
+            <span key={v} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium">
+              {serviceLabel(v)}
+              <button type="button" onClick={() => remove(v)} aria-label={`Remove ${serviceLabel(v)}`} className="ml-1 text-muted-foreground hover:text-foreground">×</button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ManageProject({ p, expanded, onToggle, onSaved, toast }) {
   const [f, setF] = useState({
     offers_open: Number(p.offers_open) === 1,
     offer_deadline: dayText(p.offer_deadline),
     positions_needed: p.positions_needed || 0,
     offer_skills: p.offer_skills || '',
-    offer_location: p.offer_location || '',
     offer_summary: p.offer_summary || '',
   });
   const [offers, setOffers] = useState(null);
@@ -147,10 +178,9 @@ function ManageProject({ p, expanded, onToggle, onSaved, toast }) {
         offer_deadline: f.offer_deadline || null,
         positions_needed: Number(f.positions_needed) || 0,
         offer_skills: f.offer_skills,
-        offer_location: f.offer_location,
         offer_summary: f.offer_summary,
       });
-      toast({ title: 'Saved', description: f.offers_open && !wasOpen ? 'Matching staff have been invited.' : 'Offer settings saved.' });
+      toast({ title: 'Saved', description: f.offers_open && !wasOpen ? 'Everyone registered has been told about this job.' : 'Offer settings saved.' });
       onSaved();
     } catch (e) { toast({ title: 'Could not save', description: e.message, variant: 'destructive' }); }
     finally { setSaving(false); }
@@ -189,10 +219,14 @@ function ManageProject({ p, expanded, onToggle, onSaved, toast }) {
             <Field label="Offers close on"><input type="date" className={inputCls} value={f.offer_deadline} onChange={set('offer_deadline')} /></Field>
             <Field label="People needed"><input type="number" min="0" className={inputCls} value={f.positions_needed} onChange={set('positions_needed')} /></Field>
           </div>
-          <Field label="Skills wanted" hint="Comma separated, e.g. electrical, solar. Leave empty to invite everyone."><input className={inputCls} value={f.offer_skills} onChange={set('offer_skills')} /></Field>
-          <Field label="Location (town or area only)"><input className={inputCls} value={f.offer_location} onChange={set('offer_location')} /></Field>
-          <Field label="Description for staff" hint="Staff see only this text. Do not include client names, prices or pay."><textarea className={textareaCls} rows={4} value={f.offer_summary} onChange={set('offer_summary')} /></Field>
-          <button type="button" className={btnPrimary} disabled={saving} onClick={save}>{saving && <Loader2 className="h-4 w-4 animate-spin" />} Save</button>
+          <Field label="Skills wanted" hint="Optional. Everyone is told about the job; workers with these skills are marked as a match.">
+            <SkillPicker value={f.offer_skills} onChange={(v) => setF((x) => ({ ...x, offer_skills: v }))} />
+          </Field>
+          <Field label="Description for staff (optional)" hint="Added to the standard message. Do not include client names, prices or pay."><textarea className={textareaCls} rows={4} value={f.offer_summary} onChange={set('offer_summary')} /></Field>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={btnPrimary} disabled={saving} onClick={save}>{saving && <Loader2 className="h-4 w-4 animate-spin" />} Save</button>
+            <InviteOffersButton projectId={p.id} onDone={onSaved} />
+          </div>
           <div>
             <p className="mb-2 text-sm font-semibold">Offers</p>
             {offers === null ? <Spin /> : offers.length === 0 ? <Empty>No one has been invited yet.</Empty> : (
