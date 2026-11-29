@@ -1,4 +1,5 @@
-// Project offers. When a project is opened for offers, staff whose skills match are invited.
+// Project offers. When a project is opened for offers, every registered worker is told about it
+// (email and in-app). The skills wanted are shown, and workers whose skills match are marked.
 // They say they are interested (with dates and role) or not available. Managers see the offers,
 // choose people, and choosing someone adds them to the project team.
 // Cost privacy: this file never returns buying prices, project values, margins or pay rates.
@@ -66,14 +67,29 @@ async function profileByUser() {
   return out;
 }
 
-// A project with no skills wanted goes to everyone.
-// If the person listed skills, one of them must match the project's skills.
-// If they listed no skills but chose a trade when applying, they stay open to every project.
+// Words that show a worker has the skill. The dropdown stores the first column; a worker's
+// profile text (for example "Electrical installation") matches any of its words.
+const SKILL_TERMS = {
+  construction: ['construction', 'civil'],
+  electrical: ['electric'],
+  solar: ['solar'],
+  generator: ['generator', 'backup power', 'standby'],
+  hvac: ['hvac', 'air condition', 'aircon', 'chiller'],
+  refrigeration: ['refrigerat', 'cold room'],
+  borehole: ['borehole', 'water'],
+  fire_alarm: ['fire'],
+  cctv: ['cctv', 'security', 'camera'],
+  networking: ['network', 'internet'],
+  maintenance: ['maintenance'],
+};
+
+// True when the worker's skills match one of the skills wanted. Used to mark matches,
+// not to decide who is told: everyone registered is told about every open job.
 function matches(projectSkills, profile) {
   const need = String(projectSkills || '').toLowerCase().split(/[,;\n]+/).map((t) => t.trim()).filter(Boolean);
   if (!need.length) return true;
   if (!profile) return false;
-  if (profile.hasSkills) return need.some((n) => profile.text.includes(n));
+  if (profile.hasSkills) return need.some((n) => (SKILL_TERMS[n] || [n]).some((t) => profile.text.includes(t)));
   return profile.hasDomain;
 }
 
@@ -83,22 +99,22 @@ async function staffUsers() {
   return rows;
 }
 
-async function recipientsFor(project) {
-  const profiles = await profileByUser();
-  return (await staffUsers()).filter((u) => matches(project.offer_skills, profiles[u.id]));
+// Everyone registered is told about an open job.
+async function recipientsFor() {
+  return staffUsers();
 }
 
 function openProjectEmail(p, name) {
   const { renderEmail } = require('../emailLayout');
   const details = [];
-  if (p.offer_location) details.push(['Location', p.offer_location]);
+  if (p.offer_skills) details.push(['Skills wanted', skillNames(p.offer_skills)]);
   if (p.offer_deadline) details.push(['Offers close', dayText(p.offer_deadline)]);
   if (Number(p.positions_needed)) details.push(['People needed', String(Number(p.positions_needed))]);
   return renderEmail({
     greeting: `Dear ${name || 'colleague'},`,
     paragraphs: [
       `A new job has been posted: ${p.title}.`,
-      'Please let us know whether you are interested and available. Your reply is recorded in the ERP under Project Offers.',
+      'Please tell us whether you are interested and available. Your reply is recorded in the ERP under Project Offers.',
       ...(p.offer_summary ? [p.offer_summary] : []),
     ],
     details,
@@ -108,26 +124,47 @@ function openProjectEmail(p, name) {
   });
 }
 
-// Called when a project is opened for offers (or saved as open). Invites matching staff once each.
-async function announceOpenProject(p) {
-  const recipients = await recipientsFor(p);
-  if (!recipients.length) return 0;
-  const [existing] = await pool.query('SELECT user FROM project_offers WHERE project = ?', [p.id]);
-  const seen = new Set(existing.map((r) => r.user));
-  const fresh = recipients.filter((u) => !seen.has(u.id));
-  for (const u of fresh) {
-    await pool.query("INSERT IGNORE INTO project_offers (id, project, user, status) VALUES (?, ?, ?, 'invited')", [genId(), p.id, u.id]);
+// Tells these people about the job (in-app and email) and records the invitation.
+async function notifyInvitees(p, people) {
+  if (!people.length) return 0;
+  for (const u of people) {
+    await pool.query(`INSERT INTO project_offers (id, project, user, status) VALUES (?, ?, ?, 'invited')
+      ON DUPLICATE KEY UPDATE status = IF(status = 'withdrawn', 'invited', status), invited_at = IF(status = 'withdrawn', UTC_TIMESTAMP(), invited_at)`, [genId(), p.id, u.id]);
   }
-  if (!fresh.length) return 0;
-  // The in-app notice and the email say the same thing; the email carries the full job details.
-  await notifyUsers(fresh.map((u) => u.id), 'project', `New job posted: “${p.title}”. Tap to tell us if you can offer your services.`, '/offers', {
+  await notifyUsers(people.map((u) => u.id), 'project', `New job posted: “${p.title}”. Tap to tell us if you can offer your services.`, '/offers', {
     email: (u) => {
       const m = openProjectEmail(p, u.name);
       return { subject: `New job posted: ${p.title}`, text: m.text, html: m.html };
     },
   });
-  return fresh.length;
+  return people.length;
 }
+
+// Called when a project is opened for offers. Tells each worker once (people without any record yet).
+async function announceOpenProject(p) {
+  const recipients = await recipientsFor(p);
+  const [existing] = await pool.query('SELECT user FROM project_offers WHERE project = ?', [p.id]);
+  const seen = new Set(existing.map((r) => r.user));
+  return notifyInvitees(p, recipients.filter((u) => !seen.has(u.id)));
+}
+
+// The "Invite service offers" button: tells everyone who has not answered yet, including people
+// who were told before and did not reply, and anyone who withdrew.
+async function inviteEveryone(p) {
+  const recipients = await recipientsFor(p);
+  const [answers] = await pool.query("SELECT user, status FROM project_offers WHERE project = ? AND status IN ('offered', 'accepted', 'declined', 'not_chosen')", [p.id]);
+  const answered = new Set(answers.map((r) => r.user));
+  return notifyInvitees(p, recipients.filter((u) => !answered.has(u.id)));
+}
+
+// "Dropdown" values to names, for emails and the page.
+const SKILL_NAMES = {
+  construction: 'Construction & Civil Works', electrical: 'Electrical Installations', solar: 'Solar PV & Hybrid Systems',
+  generator: 'Standby Generators & Backup Power', hvac: 'HVAC, Air Conditioning & Chillers', refrigeration: 'Cold Rooms & Refrigeration',
+  borehole: 'Borehole Drilling & Water', fire_alarm: 'Fire Detection & Alarm Systems', cctv: 'CCTV & Security Systems',
+  networking: 'Networking & Internet', maintenance: 'Maintenance Contract Work', other: 'Other',
+};
+const skillNames = (v) => String(v || '').split(',').map((s) => s.trim()).filter(Boolean).map((s) => SKILL_NAMES[s] || s).join(', ');
 
 // Reminder once, 24 hours after an invite, if the person still hasn't answered.
 async function sendOfferReminders() {
@@ -145,7 +182,7 @@ setInterval(() => { sendOfferReminders().catch((err) => console.error('Offer rem
 // Projects open for offers that this person can see, with their own answer.
 router.get('/open', requireAuth, wrap(async (req, res) => {
   if (!isStaff(req.user)) return res.status(403).json({ message: 'Staff only.' });
-  const [projects] = await pool.query(`SELECT id, title, offer_location, offer_summary, offer_deadline, positions_needed, offer_skills
+  const [projects] = await pool.query(`SELECT id, title, offer_summary, offer_deadline, positions_needed, offer_skills
     FROM projects WHERE offers_open = 1 AND status NOT IN ('done', 'cancelled')
       AND (offer_deadline IS NULL OR offer_deadline >= CURDATE()) ORDER BY created DESC`);
   const [mine] = await pool.query('SELECT project, status, interest, note, available_from, available_to, role_pref FROM project_offers WHERE user = ?', [req.user.id]);
@@ -153,13 +190,13 @@ router.get('/open', requireAuth, wrap(async (req, res) => {
   mine.forEach((m) => { byProject[m.project] = m; });
   const profiles = await profileByUser();
   const profile = profiles[req.user.id];
-  const list = projects
-    .filter((p) => byProject[p.id] || matches(p.offer_skills, profile))
-    .map((p) => ({
-      id: p.id, title: p.title, offer_location: p.offer_location, offer_summary: p.offer_summary,
-      offer_deadline: p.offer_deadline, positions_needed: p.positions_needed,
-      my: byProject[p.id] || null,
-    }));
+  const list = projects.map((p) => ({
+    id: p.id, title: p.title, offer_summary: p.offer_summary, offer_skills: p.offer_skills,
+    offer_skills_names: skillNames(p.offer_skills),
+    offer_deadline: p.offer_deadline, positions_needed: p.positions_needed,
+    matches_skills: matches(p.offer_skills, profile),
+    my: byProject[p.id] || null,
+  }));
   res.json(list);
 }));
 
@@ -196,6 +233,18 @@ router.post('/:project/respond', requireAuth, wrap(async (req, res) => {
     [genId(), p.id, req.user.id, status, interest, from, to, role, note]);
   await notifyRoles(MANAGERS, 'project', `${req.user.name || 'A team member'} ${interest === 'interested' ? 'is interested in' : 'is not available for'} “${p.title}”.`, '/offers');
   res.json({ ok: true, status });
+}));
+
+// Managers: send the job to everyone who has not answered yet (and open it if it was closed).
+router.post('/:project/invite', requireAuth, wrap(async (req, res) => {
+  if (!isManager(req.user)) return res.status(403).json({ message: 'Managers only.' });
+  const [rows] = await pool.query('SELECT id, title, status, offers_open, offer_skills, offer_deadline, positions_needed, offer_summary FROM projects WHERE id = ?', [req.params.project]);
+  const p = rows[0];
+  if (!p) return res.status(404).json({ message: 'Project not found.' });
+  if (['done', 'cancelled'].includes(p.status)) return res.status(400).json({ message: 'This project is closed.' });
+  if (!Number(p.offers_open)) await pool.query('UPDATE projects SET offers_open = 1 WHERE id = ?', [p.id]);
+  const invited = await inviteEveryone(p);
+  res.json({ ok: true, invited });
 }));
 
 // Withdraw an offer that is still open.
@@ -246,3 +295,4 @@ router.post('/decide/:id', requireAuth, wrap(async (req, res) => {
 module.exports = router;
 module.exports.announceOpenProject = announceOpenProject;
 module.exports.recipientsFor = recipientsFor;
+module.exports.inviteEveryone = inviteEveryone;
