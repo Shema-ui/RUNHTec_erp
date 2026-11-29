@@ -270,20 +270,72 @@ router.get('/summary', requireAuth, wrap(async (req, res) => {
   res.json(out);
 }));
 
+// Completed jobs per person (from the team lists of finished projects).
+async function pastJobCounts() {
+  const [rows] = await pool.query("SELECT assigned_technicians, lead_technician FROM projects WHERE status = 'done'");
+  const counts = {};
+  const add = (id) => { if (id) counts[id] = (counts[id] || 0) + 1; };
+  rows.forEach((p) => {
+    let team = [];
+    try { team = typeof p.assigned_technicians === 'string' ? JSON.parse(p.assigned_technicians || '[]') : (p.assigned_technicians || []); } catch (_) { team = []; }
+    const ids = new Set([...(Array.isArray(team) ? team : []), p.lead_technician].filter(Boolean));
+    ids.forEach(add);
+  });
+  return counts;
+}
+
+// Does the person's availability cover the job's dates? true / false, or null when unknown.
+function datesFit(job, r) {
+  const jobStart = dayText(job.start_date), jobEnd = dayText(job.due_date);
+  const from = dayText(r.available_from), to = dayText(r.available_to);
+  if (!from && !to) return null;
+  if (!jobStart && !jobEnd) return null;
+  const startOk = !from || !jobStart || from <= jobStart;
+  const endOk = !to || !jobEnd || to >= jobEnd;
+  return startOk && endOk;
+}
+
 // Managers: everyone invited to a project and how they answered. Profile skills only, no pay.
-// matches_skills says whether the person's skills match the skills wanted for this job.
+// matches_skills: their skills match the job. dates_fit: their availability covers the job dates.
+// past_jobs: completed jobs they have been on.
 router.get('/project/:project', requireAuth, wrap(async (req, res) => {
   if (!isManager(req.user)) return res.status(403).json({ message: 'Managers only.' });
-  const [[project]] = await pool.query('SELECT offer_skills FROM projects WHERE id = ?', [req.params.project]);
+  const [[project]] = await pool.query('SELECT offer_skills, start_date, due_date FROM projects WHERE id = ?', [req.params.project]);
   const [rows] = await pool.query(`SELECT o.id, o.user, o.status, o.interest, o.note, o.available_from, o.available_to, o.role_pref,
     o.responded_at, o.decision_note, u.name FROM project_offers o JOIN users u ON u.id = o.user
     WHERE o.project = ? ORDER BY FIELD(o.status, 'offered', 'accepted', 'invited', 'declined', 'withdrawn', 'not_chosen'), o.responded_at DESC`, [req.params.project]);
   const profiles = await profileByUser();
+  const past = await pastJobCounts();
   res.json(rows.map((r) => ({
     ...r,
     skills: profiles[r.user]?.label || '',
     matches_skills: Boolean(project) && matches(project.offer_skills, profiles[r.user]),
+    dates_fit: project ? datesFit(project, r) : null,
+    past_jobs: past[r.user] || 0,
   })));
+}));
+
+// Managers: remind everyone who was invited and has not answered yet (email and in-app).
+router.post('/:project/remind', requireAuth, wrap(async (req, res) => {
+  if (!isManager(req.user)) return res.status(403).json({ message: 'Managers only.' });
+  const [rows] = await pool.query(`SELECT id, title, status, offers_open, offer_skills, offer_deadline, positions_needed, offer_summary,
+    (offer_deadline IS NOT NULL AND offer_deadline < CURDATE()) AS closed FROM projects WHERE id = ?`, [req.params.project]);
+  const p = rows[0];
+  if (!p) return res.status(404).json({ message: 'Project not found.' });
+  if (!Number(p.offers_open) || Number(p.closed) || ['done', 'cancelled'].includes(p.status)) {
+    return res.status(400).json({ message: 'This job is closed for offers.' });
+  }
+  const [waiting] = await pool.query("SELECT user FROM project_offers WHERE project = ? AND status = 'invited'", [p.id]);
+  const ids = new Set(waiting.map((w) => w.user));
+  const people = (await staffUsers()).filter((u) => ids.has(u.id));
+  if (!people.length) return res.json({ ok: true, reminded: 0 });
+  await notifyUsers(people.map((u) => u.id), 'project', `Reminder: “${p.title}” is still open for offers. Tap to tell us if you can offer your services.`, '/offers', {
+    email: (u) => {
+      const m = openProjectEmail(p, u.name);
+      return { subject: `Reminder: ${p.title}`, text: m.text, html: m.html };
+    },
+  });
+  res.json({ ok: true, reminded: people.length });
 }));
 
 // Managers: choose someone (adds them to the project team) or send a "not chosen" note.

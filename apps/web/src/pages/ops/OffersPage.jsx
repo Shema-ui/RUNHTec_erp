@@ -157,13 +157,21 @@ function SkillPicker({ value, onChange }) {
 }
 
 const STAGE_ORDER = { offered: 0, accepted: 1, invited: 2, declined: 3, withdrawn: 4, not_chosen: 5 };
-// "1 interested · 3 waiting · 1 not available · 1 chosen" for a job.
-function countsLine(c = {}) {
+// "1 interested · 3 waiting for a reply · 1 not available · 2 of 3 chosen" for a job.
+function countsLine(c = {}, needed = 0) {
   const parts = [
-    [c.offered, 'interested'], [c.invited, 'waiting for a reply'], [c.declined, 'not available'],
-    [c.accepted, 'chosen'], [c.not_chosen, 'not chosen'],
+    [c.offered, 'interested'], [c.invited, 'waiting for a reply'], [c.declined, 'not available'], [c.not_chosen, 'not chosen'],
   ].filter(([n]) => Number(n) > 0).map(([n, label]) => `${n} ${label}`);
+  if (Number(needed) > 0) parts.push(`${Number(c.accepted) || 0} of ${Number(needed)} chosen${(Number(c.accepted) || 0) >= Number(needed) ? ' (team full)' : ''}`);
+  else if (Number(c.accepted) > 0) parts.push(`${c.accepted} chosen`);
   return parts.length ? parts.join(' · ') : 'No offers yet';
+}
+
+async function remindWaiting(p, toast) {
+  try {
+    const r = await pb.post(`/api/offers/${p.id}/remind`);
+    toast({ title: 'Reminder sent', description: r.reminded ? `${r.reminded} person(s) who have not replied were reminded.` : 'Nobody is waiting for a reply.' });
+  } catch (e) { toast({ title: 'Could not send reminders', description: e.message, variant: 'destructive' }); }
 }
 
 function ManageProject({ p, expanded, onToggle, onSaved, toast, counts }) {
@@ -220,7 +228,7 @@ function ManageProject({ p, expanded, onToggle, onSaved, toast, counts }) {
       <button type="button" onClick={onToggle} className="flex w-full items-center justify-between gap-2 text-left">
         <span className="min-w-0">
           <span className="block truncate font-semibold">{p.title}</span>
-          <span className="text-xs text-muted-foreground">{p.status} · {countsLine(counts)}</span>
+          <span className="text-xs text-muted-foreground">{p.status} · {countsLine(counts, p.positions_needed)}</span>
         </span>
         <span className="flex items-center gap-2">
           <Pill good={offersOpen && !closedByDate}>{closedByDate ? 'Deadline passed' : offersOpen ? 'Offers open' : 'Offers closed'}</Pill>
@@ -243,22 +251,26 @@ function ManageProject({ p, expanded, onToggle, onSaved, toast, counts }) {
           <div className="flex flex-wrap gap-2">
             <button type="button" className={btnPrimary} disabled={saving} onClick={save}>{saving && <Loader2 className="h-4 w-4 animate-spin" />} Save</button>
             <InviteOffersButton projectId={p.id} onDone={onSaved} />
+            <button type="button" className={outline} onClick={() => remindWaiting(p, toast)}>Remind those waiting</button>
           </div>
           <div>
             <p className="mb-2 text-sm font-semibold">Offers</p>
             {offers === null ? <Spin /> : offers.length === 0 ? <Empty>No one has been invited yet. Press “Invite service offers” to tell everyone.</Empty> : (
               <>
-                <p className="mb-2 text-xs text-muted-foreground">{countsLine(counts)}</p>
+                <p className="mb-2 text-xs text-muted-foreground">{countsLine(counts, p.positions_needed)}</p>
                 <ul className="space-y-2">
-                {[...offers].sort((a, b) => (STAGE_ORDER[a.status] ?? 9) - (STAGE_ORDER[b.status] ?? 9) || Number(b.matches_skills) - Number(a.matches_skills)).map((o) => (
+                {[...offers].sort((a, b) => (STAGE_ORDER[a.status] ?? 9) - (STAGE_ORDER[b.status] ?? 9) || Number(b.matches_skills) - Number(a.matches_skills) || (a.dates_fit === false) - (b.dates_fit === false)).map((o) => (
                   <li key={o.id} className="rounded-xl border border-border p-3 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-medium">{o.name}</span>
                       <div className="flex flex-wrap items-center gap-2">
                         {o.matches_skills && <Pill good>Matches skills</Pill>}
+                        {o.dates_fit === false && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">Dates do not fit</span>}
+                        {o.dates_fit === true && <Pill good>Dates fit</Pill>}
                         <Pill good={o.status === 'offered' || o.status === 'accepted'}>{STATUS_LABEL[o.status] || o.status}</Pill>
                       </div>
                     </div>
+                    <p className="text-xs text-muted-foreground">{o.past_jobs} completed job{o.past_jobs === 1 ? '' : 's'}</p>
                     {o.skills && <p className="text-xs text-muted-foreground">Skills: {o.skills}</p>}
                     {(o.available_from || o.available_to) && <p className="text-xs text-muted-foreground">Available {dayText(o.available_from)} to {dayText(o.available_to)}</p>}
                     {o.note && <p className="mt-1 text-foreground/80">{o.note}</p>}
