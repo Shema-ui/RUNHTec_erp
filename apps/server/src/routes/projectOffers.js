@@ -14,6 +14,8 @@ const router = express.Router();
 const MANAGERS = ['super_admin', 'admin', 'project_manager'];
 const APP_URL = process.env.APP_URL || 'https://erp.runhteccontractors.si';
 const isStaff = (u) => Boolean(u) && !['client', 'vendor'].includes(u.role);
+// Only field workers offer for jobs. Office staff invite and choose people in Manage offers.
+const isWorker = (u) => Boolean(u) && ['technician', 'lead_technician'].includes(u.role);
 const isManager = (u) => Boolean(u) && MANAGERS.includes(u.role);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const dayText = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v || '').slice(0, 10));
@@ -181,7 +183,7 @@ setInterval(() => { sendOfferReminders().catch((err) => console.error('Offer rem
 
 // Projects open for offers that this person can see, with their own answer.
 router.get('/open', requireAuth, wrap(async (req, res) => {
-  if (!isStaff(req.user)) return res.status(403).json({ message: 'Staff only.' });
+  if (!isWorker(req.user)) return res.json([]);
   const [projects] = await pool.query(`SELECT id, title, offer_summary, offer_deadline, positions_needed, offer_skills
     FROM projects WHERE offers_open = 1 AND status NOT IN ('done', 'cancelled')
       AND (offer_deadline IS NULL OR offer_deadline >= CURDATE()) ORDER BY created DESC`);
@@ -202,7 +204,7 @@ router.get('/open', requireAuth, wrap(async (req, res) => {
 
 // My offers and what the office said back.
 router.get('/mine', requireAuth, wrap(async (req, res) => {
-  if (!isStaff(req.user)) return res.status(403).json({ message: 'Staff only.' });
+  if (!isWorker(req.user)) return res.json([]);
   const [rows] = await pool.query(`SELECT o.id, o.project, o.status, o.interest, o.note, o.available_from, o.available_to, o.role_pref, o.responded_at, o.decision_note, p.title
     FROM project_offers o JOIN projects p ON p.id = o.project
     WHERE o.user = ? AND o.status <> 'invited' ORDER BY o.responded_at DESC`, [req.user.id]);
@@ -211,7 +213,7 @@ router.get('/mine', requireAuth, wrap(async (req, res) => {
 
 // Say interested (with dates and role) or not available.
 router.post('/:project/respond', requireAuth, wrap(async (req, res) => {
-  if (!isStaff(req.user)) return res.status(403).json({ message: 'Staff only.' });
+  if (!isWorker(req.user)) return res.status(403).json({ message: 'Only field workers can offer for jobs.' });
   const [rows] = await pool.query(`SELECT id, title, offers_open, status,
     (offer_deadline IS NOT NULL AND offer_deadline < CURDATE()) AS closed FROM projects WHERE id = ?`, [req.params.project]);
   const p = rows[0];
@@ -249,7 +251,7 @@ router.post('/:project/invite', requireAuth, wrap(async (req, res) => {
 
 // Withdraw an offer that is still open.
 router.post('/:project/withdraw', requireAuth, wrap(async (req, res) => {
-  if (!isStaff(req.user)) return res.status(403).json({ message: 'Staff only.' });
+  if (!isWorker(req.user)) return res.status(403).json({ message: 'Only field workers can offer for jobs.' });
   const [result] = await pool.query(`UPDATE project_offers SET status = 'withdrawn', responded_at = UTC_TIMESTAMP()
     WHERE project = ? AND user = ? AND status IN ('invited', 'offered', 'declined')`, [req.params.project, req.user.id]);
   if (!result.affectedRows) return res.status(400).json({ message: 'Nothing to withdraw.' });
