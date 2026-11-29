@@ -286,10 +286,14 @@ export default function OffersPage() {
   const { toast } = useToast();
   const user = pb.authStore.record;
   const manager = MANAGERS.includes(user?.role);
-  const [tab, setTab] = useState('open');
-  const tabs = [['open', 'Open projects'], ['mine', 'My offers'], ...(manager ? [['manage', 'Manage offers']] : [])];
+  const worker = ['technician', 'lead_technician'].includes(user?.role);
+  const [tab, setTab] = useState(worker ? 'open' : 'manage');
+  const tabs = [
+    ...(worker ? [['open', 'Open projects'], ['mine', 'My offers']] : []),
+    ...(manager ? [['manage', 'Manage offers']] : []),
+  ];
   return (
-    <PortalLayout title="Project Offers" subtitle="Projects open for offers that match your skills">
+    <PortalLayout title="Project Offers" subtitle={worker ? 'Open jobs you can offer your services for' : 'Invite workers to open jobs and choose who is taken on'}>
       <Helmet><title>Project Offers | RUNHTec Business Portal</title></Helmet>
       <div className="mb-5 flex flex-wrap gap-2">
         {tabs.map(([k, label]) => (
