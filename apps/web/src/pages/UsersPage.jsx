@@ -343,22 +343,36 @@ function ChangeRoleDialog({ target, onClose, onChanged }) {
   );
 }
 
+function GeneratedPassword({ email, password }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(`RUNHTec sign-in. Email: ${email} Password: ${password}`); setCopied(true); } catch { setCopied(false); }
+  };
+  return (
+    <div className="space-y-3 rounded-md border border-border bg-muted/40 p-4 text-sm">
+      <p><span className="text-muted-foreground">Email:</span> <strong className="break-all">{email}</strong></p>
+      <p><span className="text-muted-foreground">Password:</span> <strong className="select-all font-mono text-base">{password || '(not returned, use Reset password)'}</strong></p>
+      {password && <Button type="button" variant="outline" size="sm" onClick={copy}>{copied ? 'Copied' : 'Copy sign-in details'}</Button>}
+    </div>
+  );
+}
+
 function CreateUserDialog({ open, onOpenChange, onCreated }) {
   const { toast } = useToast();
-  const empty = { name: '', email: '', job_title: '', department: 'administration', role: 'sales', password: '', can_upload_documents: false };
+  const empty = { name: '', email: '', job_title: '', department: 'administration', role: 'sales', can_upload_documents: false };
   const [form, setForm] = useState(empty);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [issued, setIssued] = useState(null);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   const submit = async (e) => {
     e.preventDefault();
     setError('');
-    if (form.password.length < 8) return setError('Password must be at least 8 characters.');
     setSaving(true);
     try {
-      await pb.collection('users').create({
+      const res = await pb.collection('users').create({
         name: form.name,
         email: form.email.trim(),
         job_title: form.job_title,
@@ -368,13 +382,11 @@ function CreateUserDialog({ open, onOpenChange, onCreated }) {
         profile_completed: 0,
         status: 'active',
         verified: true,
-        password: form.password,
-        passwordConfirm: form.password,
       });
       logActivity('Created user', `${form.email} (${roleLabel(form.role)})`);
       toast({ title: 'User created', description: form.email });
+      setIssued({ email: form.email.trim(), password: res.generated_password });
       setForm(empty);
-      onOpenChange(false);
       onCreated();
     } catch (err) {
       const data = err?.response?.data || {};
@@ -384,6 +396,25 @@ function CreateUserDialog({ open, onOpenChange, onCreated }) {
       setSaving(false);
     }
   };
+
+  const close = () => { setIssued(null); setError(''); onOpenChange(false); };
+
+  if (issued) {
+    return (
+      <Dialog open={open} onOpenChange={(v) => { if (!v) close(); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Temporary password created</DialogTitle>
+            <DialogDescription>Give this to {issued.email} now. It is shown only once and works for 72 hours. They should change it from Forgot password after signing in.</DialogDescription>
+          </DialogHeader>
+          <GeneratedPassword email={issued.email} password={issued.password} />
+          <DialogFooter>
+            <Button type="button" onClick={close}>Done</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!saving) { onOpenChange(v); setError(''); } }}>
@@ -431,10 +462,7 @@ function CreateUserDialog({ open, onOpenChange, onCreated }) {
             <input type="checkbox" className="mt-0.5 h-4 w-4" checked={form.can_upload_documents} onChange={(e) => setForm((f) => ({ ...f, can_upload_documents: e.target.checked }))} />
             <span><span className="font-medium">Can upload documents</span><span className="block text-xs text-muted-foreground">Project and client documents. You can change this later. Everyone can still upload their own profile ID and certificates.</span></span>
           </label>
-          <div className="space-y-2">
-            <Label htmlFor="c-pw">Temporary password</Label>
-            <Input id="c-pw" type="text" required value={form.password} onChange={set('password')} placeholder="At least 8 characters" />
-          </div>
+          <p className="text-xs text-muted-foreground">A temporary password is generated automatically when you create the user.</p>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
             <Button type="submit" disabled={saving}>
@@ -449,22 +477,21 @@ function CreateUserDialog({ open, onOpenChange, onCreated }) {
 
 function ResetPasswordDialog({ target, onClose }) {
   const { toast } = useToast();
-  const [pw, setPw] = useState('');
+  const [issued, setIssued] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => { setPw(''); setError(''); }, [target]);
+  useEffect(() => { setIssued(null); setError(''); }, [target]);
 
   const submit = async (e) => {
     e.preventDefault();
     setError('');
-    if (pw.length < 8) return setError('Password must be at least 8 characters.');
     setSaving(true);
     try {
-      await pb.collection('users').update(target.id, { password: pw, passwordConfirm: pw });
+      const res = await pb.collection('users').update(target.id, { generate_password: true });
       logActivity('Reset password', target.email);
-      toast({ title: 'Password reset', description: `New password set for ${target.email}` });
-      onClose();
+      toast({ title: 'New password created', description: target.email });
+      setIssued({ email: target.email, password: res.generated_password });
     } catch (err) {
       setError(err.message || 'Could not reset password.');
     } finally {
@@ -475,23 +502,34 @@ function ResetPasswordDialog({ target, onClose }) {
   return (
     <Dialog open={Boolean(target)} onOpenChange={(v) => { if (!v && !saving) onClose(); }}>
       <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
-          <DialogTitle>Reset password</DialogTitle>
-          <DialogDescription>Set a new password for {target?.email}.</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="space-y-4">
-          {error && <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
-          <div className="space-y-2">
-            <Label htmlFor="r-pw">New password</Label>
-            <Input id="r-pw" type="text" required value={pw} onChange={(e) => setPw(e.target.value)} placeholder="At least 8 characters" />
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Set password'}
-            </Button>
-          </DialogFooter>
-        </form>
+        {issued ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>New temporary password</DialogTitle>
+              <DialogDescription>Give this to {issued.email} now. It is shown only once and works for 72 hours. Their old password no longer works.</DialogDescription>
+            </DialogHeader>
+            <GeneratedPassword email={issued.email} password={issued.password} />
+            <DialogFooter>
+              <Button type="button" onClick={onClose}>Done</Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle>Reset password</DialogTitle>
+              <DialogDescription>Create a new temporary password for {target?.email}. Their old password stops working straight away.</DialogDescription>
+            </DialogHeader>
+            <form onSubmit={submit} className="space-y-4">
+              {error && <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
+                <Button type="submit" disabled={saving}>
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Generate password'}
+                </Button>
+              </DialogFooter>
+            </form>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

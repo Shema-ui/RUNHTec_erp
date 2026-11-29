@@ -50,4 +50,4 @@ async function issueTempPassword(email) {
   return { password, expires };
 }
 
-module.exports = { ensureStaffAccount, issueTempPassword, TEMP_HOURS };
+module.exports = { ensureStaffAccount, issueTempPassword, randomPassword, TEMP_HOURS };

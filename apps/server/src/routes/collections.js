@@ -5,6 +5,7 @@ const { collections, COST_VIEW } = require('../collections');
 const { parseFilter } = require('../filterParser');
 const { genId } = require('../idGen');
 const { requireAuth, bcrypt, MIN_PASSWORD_LENGTH } = require('../auth');
+const { randomPassword, TEMP_HOURS } = require('../staffAccess');
 const { writeAuditEntry, summarizeChanges } = require('../audit');
 const { storeFile } = require('../files');
 const { ensureQuoteForInvoice, syncQuoteFromInvoice, removeQuoteForInvoice } = require('../invoiceQuote');
@@ -442,23 +443,23 @@ router.post('/:name/records', collectionMiddleware, requireAuth, upload.any(), a
     const id = genId();
     const columns = ['id'];
     const values = [id];
+    let issuedPassword = null;
 
     if (req.collectionName === 'users' && body.role === 'super_admin') {
       return res.status(400).json({ message: 'There is only one Super Administrator. Give this person the Administrator role instead.' });
     }
     if (req.collectionName === 'users') {
-      // Users go through a dedicated path: password hashing, no raw
-      // password_hash from the client.
+      // Users go through a dedicated path: the server generates the temporary
+      // password, stores only its hash, and returns it once. Any typed password is ignored.
       const { password, passwordConfirm, ...rest } = body;
-      if (!password || password !== passwordConfirm) {
-        return res.status(400).json({ message: 'Password and confirmation must match.' });
+      const email = String(rest.email || '').trim().toLowerCase();
+      const [existing] = await pool.query('SELECT id FROM users WHERE LOWER(email) = ?', [email]);
+      if (existing[0]) {
+        return res.status(400).json({ message: 'An account with this email already exists. Open it in the Users list and press "Reset password" to create a new temporary password.' });
       }
-      if (String(password).length < MIN_PASSWORD_LENGTH) {
-        return res.status(400).json({ message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.` });
-      }
-      const passwordHash = await bcrypt.hash(password, 10);
-      columns.push('password_hash');
-      values.push(passwordHash);
+      issuedPassword = randomPassword();
+      columns.push('password_hash', 'temp_password_expires');
+      values.push(await bcrypt.hash(issuedPassword, 10), new Date(Date.now() + TEMP_HOURS * 3600 * 1000));
       for (const field of def.fields) {
         if (field === 'id') continue;
         if (rest[field] !== undefined) {
@@ -532,7 +533,9 @@ router.post('/:name/records', collectionMiddleware, requireAuth, upload.any(), a
     if (req.collectionName === 'project_assignments') await putContractorOnSite(rows[0], req.user);
     const record = deserializeRow(rows[0]);
     await writeAuditEntry({ actor: req.user, action: 'Created', collectionName: req.collectionName, record });
-    res.status(200).json(publicFor(req, req.collectionName, record));
+    const out = publicFor(req, req.collectionName, record);
+    if (issuedPassword) out.generated_password = issuedPassword;
+    res.status(200).json(out);
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY') return res.status(400).json({ message: 'A record with that unique value already exists.' });
     res.status(400).json({ message: err.message });
@@ -597,15 +600,13 @@ router.patch('/:name/records/:id', collectionMiddleware, requireAuth, upload.any
     const setClauses = [];
     const values = [];
 
-    if (req.collectionName === 'users' && body.password) {
-      if (String(body.password).length < MIN_PASSWORD_LENGTH) {
-        return res.status(400).json({ message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.` });
-      }
-      const passwordHash = await bcrypt.hash(String(body.password), 10);
-      setClauses.push('password_hash = ?');
-      values.push(passwordHash);
-      // A new password signs that user out of every existing session.
-      setClauses.push('tokens_valid_after = UTC_TIMESTAMP()');
+    let issuedPassword = null;
+    if (req.collectionName === 'users' && body.generate_password) {
+      // The server generates a new temporary password (72 hours) and returns it once.
+      // It signs that user out of every existing session.
+      issuedPassword = randomPassword();
+      setClauses.push('password_hash = ?', 'temp_password_expires = ?', 'tokens_valid_after = UTC_TIMESTAMP()');
+      values.push(await bcrypt.hash(issuedPassword, 10), new Date(Date.now() + TEMP_HOURS * 3600 * 1000));
     }
 
     for (const field of def.fields) {
@@ -675,7 +676,9 @@ router.patch('/:name/records/:id', collectionMiddleware, requireAuth, upload.any
     const after = deserializeRow(rows[0]);
     const changes = summarizeChanges(def.watchedFields, before, after);
     await writeAuditEntry({ actor: req.user, action: 'Updated', collectionName: req.collectionName, record: after, changes });
-    res.json(publicFor(req, req.collectionName, after));
+    const out = publicFor(req, req.collectionName, after);
+    if (issuedPassword) out.generated_password = issuedPassword;
+    res.json(out);
   } catch (err) {
     res.status(400).json({ message: err.message });
   }
