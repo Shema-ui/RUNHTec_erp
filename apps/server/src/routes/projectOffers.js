@@ -83,6 +83,11 @@ const SKILL_TERMS = {
   cctv: ['cctv', 'security', 'camera'],
   networking: ['network', 'internet'],
   maintenance: ['maintenance'],
+  mason: ['mason'],
+  plumbing: ['plumb'],
+  welding: ['weld', 'fabricat'],
+  carpentry: ['carpent', 'joiner'],
+  painting: ['paint', 'decorat'],
 };
 
 // True when the worker's skills match one of the skills wanted. Used to mark matches,
@@ -164,7 +169,9 @@ const SKILL_NAMES = {
   construction: 'Construction & Civil Works', electrical: 'Electrical Installations', solar: 'Solar PV & Hybrid Systems',
   generator: 'Standby Generators & Backup Power', hvac: 'HVAC, Air Conditioning & Chillers', refrigeration: 'Cold Rooms & Refrigeration',
   borehole: 'Borehole Drilling & Water', fire_alarm: 'Fire Detection & Alarm Systems', cctv: 'CCTV & Security Systems',
-  networking: 'Networking & Internet', maintenance: 'Maintenance Contract Work', other: 'Other',
+  networking: 'Networking & Internet', maintenance: 'Maintenance Contract Work',
+  mason: 'Masonry & Finishing', plumbing: 'Plumbing', welding: 'Welding & Metal Fabrication',
+  carpentry: 'Carpentry & Joinery', painting: 'Painting & Decoration', other: 'Other',
 };
 const skillNames = (v) => String(v || '').split(',').map((s) => s.trim()).filter(Boolean).map((s) => SKILL_NAMES[s] || s).join(', ');
 
