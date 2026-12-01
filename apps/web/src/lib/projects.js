@@ -14,7 +14,7 @@ export const PRIORITIES = [
   { value: 'urgent', label: 'Urgent', cls: 'text-rose-600' },
 ];
 
-// RUNHTec's service lines (same as the public website)
+// RUNHTec's service lines. Current services come first, then added services, then Other.
 export const SERVICE_CATEGORIES = [
   { value: 'construction', label: 'Construction & Civil Works' },
   { value: 'electrical', label: 'Electrical Installations' },
@@ -27,6 +27,12 @@ export const SERVICE_CATEGORIES = [
   { value: 'cctv', label: 'CCTV & Security Systems' },
   { value: 'networking', label: 'Networking & Internet' },
   { value: 'maintenance', label: 'Maintenance Contract Work' },
+  // Added services (from the company's technician trade list). Edit here if the list changes.
+  { value: 'mason', label: 'Masonry & Finishing' },
+  { value: 'plumbing', label: 'Plumbing' },
+  { value: 'welding', label: 'Welding & Metal Fabrication' },
+  { value: 'carpentry', label: 'Carpentry & Joinery' },
+  { value: 'painting', label: 'Painting & Decoration' },
   { value: 'other', label: 'Other' },
 ];
 
