@@ -38,7 +38,7 @@ router.get(
   })
 );
 
-// Records a payment and applies it to the oldest open weekly charges, all in one transaction.
+// Records a payment and applies it to the oldest open charges, all in one transaction.
 router.post(
   '/api/fleet/payments',
   wrap(async (req, res) => {
@@ -183,7 +183,7 @@ router.get(
       [range.start, range.end]
     );
     const [[charged]] = await pool.query(
-      'SELECT COALESCE(SUM(amount), 0) AS total FROM fleet_obligations WHERE week_start BETWEEN ? AND ?',
+      'SELECT COALESCE(SUM(amount), 0) AS total FROM fleet_obligations WHERE period_start BETWEEN ? AND ?',
       [range.start, range.end]
     );
     const [byCategory] = await pool.query(
@@ -210,7 +210,7 @@ router.get(
       const rows = [
         ['Month', month],
         ['Income received', summary.income],
-        ['Charged to riders', summary.charged],
+        ['Charged to riders (every 2 days)', summary.charged],
         ['Maintenance cost', summary.maintenance_cost],
         ['Total expenses (incl. maintenance)', summary.total_expenses],
         ['Net', summary.net],

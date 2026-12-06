@@ -7,7 +7,7 @@ function startFleetJobs() {
   const run = () =>
     generateObligations()
       .then((n) => {
-        if (n) console.log(`[fleet] created ${n} weekly charge(s)`);
+        if (n) console.log(`[fleet] created ${n} charge(s)`);
       })
       .catch((err) => console.error('[fleet] charge run failed:', err.message));
   run();

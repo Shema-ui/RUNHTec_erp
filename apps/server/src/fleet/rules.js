@@ -1,4 +1,4 @@
-// Pure fleet rules: dates, which weeks a rider is charged, how a payment is applied,
+// Pure fleet rules: dates, which 2-day periods a rider is charged, how a payment is applied,
 // monthly ranges and CSV output. No database access, so these can be tested on their own.
 // Dates are YYYY-MM-DD strings in Kigali time (the same business time zone the ERP uses).
 
@@ -40,18 +40,13 @@ function monthRange(ym) {
   return { start: `${ym}-01`, end: addDays(nextStart, -1) };
 }
 
-// A rider is charged for every week from the Monday of the start date up to the current week.
-// If the assignment has ended, charging stops at the week of the end date. The whole start week is charged.
-function chargeableWeeks(startYmd, endYmd, todayYmd) {
-  const first = mondayOf(startYmd);
-  let last = mondayOf(todayYmd);
-  if (endYmd) {
-    const endWeek = mondayOf(endYmd);
-    if (endWeek < last) last = endWeek;
-  }
-  const weeks = [];
-  for (let w = first; w <= last; w = addDays(w, 7)) weeks.push(w);
-  return weeks;
+// Charging periods run every PERIOD_DAYS days from the start date (day 1 is the start date).
+// A period is charged on its first day, once that day has arrived. Charging stops at the end date.
+const PERIOD_DAYS = 2;
+function chargeablePeriods(startYmd, endYmd, todayYmd, days = PERIOD_DAYS) {
+  const periods = [];
+  for (let p = startYmd; p <= todayYmd && (!endYmd || p <= endYmd); p = addDays(p, days)) periods.push(p);
+  return periods;
 }
 
 // open: [{ id, owed }], oldest first. available: money from one payment not yet applied.
@@ -91,7 +86,8 @@ module.exports = {
   addDays,
   mondayOf,
   monthRange,
-  chargeableWeeks,
+  chargeablePeriods,
+  PERIOD_DAYS,
   planAllocations,
   csvCell,
   toCsv,

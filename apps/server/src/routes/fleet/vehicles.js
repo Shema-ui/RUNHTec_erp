@@ -6,7 +6,11 @@ const { wrap, ValidationError } = require('../../fleet/http');
 const v = require('../../fleet/validate');
 const { withTransaction, auditFleet } = require('../../fleet/db');
 const { generateObligations, riderBalance, openObligations } = require('../../fleet/obligations');
-const { todayKigali, mondayOf } = require('../../fleet/rules');
+const { todayKigali, PERIOD_DAYS } = require('../../fleet/rules');
+const { buildContractBody, contractHash, newPortalToken, hashToken } = require('../../fleet/contracts');
+
+// Standard charge: RWF 35,000 a week, so RWF 10,000 every 2 days.
+const DEFAULT_PERIOD_RATE = Math.round((35000 / 7) * PERIOD_DAYS);
 
 const router = express.Router();
 const MOTO_SETTABLE = ['available', 'maintenance', 'inactive'];
@@ -85,7 +89,7 @@ router.get(
     const [[moto]] = await pool.query('SELECT * FROM fleet_motorcycles WHERE id = ?', [id]);
     if (!moto) throw new ValidationError('Motorcycle not found.', 404);
     const [assignments] = await pool.query(
-      `SELECT a.id, a.start_date, a.end_date, a.weekly_rate, r.id AS rider_id, r.full_name
+      `SELECT a.id, a.start_date, a.end_date, a.period_rate, r.id AS rider_id, r.full_name
        FROM fleet_assignments a JOIN fleet_riders r ON r.id = a.rider_id
        WHERE a.motorcycle_id = ? ORDER BY a.start_date DESC, a.id DESC`,
       [id]
@@ -145,11 +149,11 @@ router.post(
     const body = req.body || {};
     const riderId = v.id(body.rider_id, 'Rider');
     const startDate = v.optionalDate(body.start_date, 'Start date') || todayKigali();
-    const weeklyRate = v.whole(body.weekly_rate || 35000, 'Weekly rate', 1, 10000000);
+    const periodRate = v.whole(body.period_rate || DEFAULT_PERIOD_RATE, 'Charge per 2 days', 1, 10000000);
 
     const assignmentId = genId();
     await withTransaction(async (conn) => {
-      const [[moto]] = await conn.query('SELECT id, registration_no, status FROM fleet_motorcycles WHERE id = ? FOR UPDATE', [motoId]);
+      const [[moto]] = await conn.query('SELECT * FROM fleet_motorcycles WHERE id = ? FOR UPDATE', [motoId]);
       if (!moto) throw new ValidationError('Motorcycle not found.', 404);
       if (moto.status === 'maintenance' || moto.status === 'inactive') {
         throw new ValidationError(`This motorcycle is ${moto.status === 'maintenance' ? 'under maintenance' : 'inactive'}. Set it to Available first.`, 409);
@@ -157,19 +161,25 @@ router.post(
       const [motoOpen] = await conn.query('SELECT id FROM fleet_assignments WHERE motorcycle_id = ? AND end_date IS NULL', [motoId]);
       if (motoOpen.length) throw new ValidationError('This motorcycle is already assigned. Unassign it first.', 409);
 
-      const [[rider]] = await conn.query('SELECT id, full_name, status FROM fleet_riders WHERE id = ? FOR UPDATE', [riderId]);
+      const [[rider]] = await conn.query('SELECT * FROM fleet_riders WHERE id = ? FOR UPDATE', [riderId]);
       if (!rider) throw new ValidationError('Rider not found.', 404);
       if (rider.status !== 'active') throw new ValidationError(`${rider.full_name} is ${rider.status}. Only active riders can be assigned.`, 409);
       const [riderOpen] = await conn.query('SELECT id FROM fleet_assignments WHERE rider_id = ? AND end_date IS NULL', [riderId]);
       if (riderOpen.length) throw new ValidationError(`${rider.full_name} already has a motorcycle. Unassign it first.`, 409);
 
       await conn.query(
-        'INSERT INTO fleet_assignments (id, motorcycle_id, rider_id, start_date, weekly_rate) VALUES (?, ?, ?, ?, ?)',
-        [assignmentId, motoId, riderId, startDate, weeklyRate]
+        'INSERT INTO fleet_assignments (id, motorcycle_id, rider_id, start_date, period_rate) VALUES (?, ?, ?, ?, ?)',
+        [assignmentId, motoId, riderId, startDate, periodRate]
       );
       await conn.query("UPDATE fleet_motorcycles SET status = 'assigned' WHERE id = ?", [motoId]);
+      // The hire contract is created now, and the rider signs it through their portal link.
+      const contractBody = buildContractBody({ rider, motorcycle: moto, startDate, periodRate });
+      await conn.query(
+        'INSERT INTO fleet_contracts (id, assignment_id, rider_id, motorcycle_id, body, content_hash) VALUES (?, ?, ?, ?, ?, ?)',
+        [genId(), assignmentId, riderId, motoId, contractBody, contractHash(contractBody)]
+      );
       await auditFleet(conn, req.user, 'assigned', 'fleet motorcycle', motoId, {
-        registration_no: moto.registration_no, rider: rider.full_name, start_date: startDate, weekly_rate: weeklyRate,
+        registration_no: moto.registration_no, rider: rider.full_name, start_date: startDate, period_rate: periodRate,
       });
     });
     await generateObligations({ riderId });
@@ -196,11 +206,11 @@ router.post(
       const [del] = await conn.query(
         `DELETE o FROM fleet_obligations o
          LEFT JOIN fleet_payment_allocations pa ON pa.obligation_id = o.id
-         WHERE o.assignment_id = ? AND o.week_start > ? AND pa.id IS NULL`,
-        [current.id, mondayOf(endDate)]
+         WHERE o.assignment_id = ? AND o.period_start > ? AND pa.id IS NULL`,
+        [current.id, endDate]
       );
       await auditFleet(conn, req.user, 'unassigned', 'fleet motorcycle', motoId, {
-        registration_no: moto.registration_no, end_date: endDate, unpaid_weeks_removed: del.affectedRows,
+        registration_no: moto.registration_no, end_date: endDate, unpaid_charges_removed: del.affectedRows,
       });
       return current.rider_id;
     });
@@ -253,16 +263,16 @@ router.get(
       nationalId = rider.national_id;
     }
     const [assignments] = await pool.query(
-      `SELECT a.id, a.start_date, a.end_date, a.weekly_rate, m.id AS motorcycle_id, m.registration_no
+      `SELECT a.id, a.start_date, a.end_date, a.period_rate, m.id AS motorcycle_id, m.registration_no
        FROM fleet_assignments a JOIN fleet_motorcycles m ON m.id = a.motorcycle_id
        WHERE a.rider_id = ? ORDER BY a.start_date DESC, a.id DESC`,
       [id]
     );
     const [obligations] = await pool.query(
-      `SELECT o.id, o.week_start, o.due_date, o.amount, COALESCE(SUM(pa.amount), 0) AS paid
+      `SELECT o.id, o.period_start, o.due_date, o.amount, COALESCE(SUM(pa.amount), 0) AS paid
        FROM fleet_obligations o LEFT JOIN fleet_payment_allocations pa ON pa.obligation_id = o.id
-       WHERE o.rider_id = ? GROUP BY o.id, o.week_start, o.due_date, o.amount
-       ORDER BY o.week_start DESC LIMIT 104`,
+       WHERE o.rider_id = ? GROUP BY o.id, o.period_start, o.due_date, o.amount
+       ORDER BY o.period_start DESC LIMIT 300`,
       [id]
     );
     const [payments] = await pool.query(
@@ -270,7 +280,7 @@ router.get(
       [id]
     );
     res.json({
-      rider: { ...rider, national_id: nationalId },
+      rider: { ...rider, national_id: nationalId, portal_token_hash: undefined },
       balance: await riderBalance(pool, id),
       open_obligations: await openObligations(pool, id),
       assignments,
@@ -329,6 +339,22 @@ router.post(
       await auditFleet(conn, req.user, 'changed status of', 'fleet rider', id, { from: rider.status, to: status });
     });
     res.json({ id });
+  })
+);
+
+// Creates or replaces a rider's private portal link. The link is shown once. The old link stops working.
+router.post(
+  '/api/fleet/riders/:id/portal-link',
+  wrap(async (req, res) => {
+    const id = v.id(req.params.id, 'Rider');
+    const token = newPortalToken();
+    await withTransaction(async (conn) => {
+      const [[rider]] = await conn.query('SELECT id, full_name FROM fleet_riders WHERE id = ? FOR UPDATE', [id]);
+      if (!rider) throw new ValidationError('Rider not found.', 404);
+      await conn.query('UPDATE fleet_riders SET portal_token_hash = ? WHERE id = ?', [hashToken(token), id]);
+      await auditFleet(conn, req.user, 'created a portal link for', 'fleet rider', id, { full_name: rider.full_name });
+    });
+    res.json({ path: `/rider/${token}` });
   })
 );
 

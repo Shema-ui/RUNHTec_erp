@@ -72,7 +72,7 @@ export function FleetDashboard() {
         <div className={card}><p className="text-xs text-muted-foreground">Motorcycles</p><p className="text-2xl font-semibold">{(m.available || 0) + (m.assigned || 0) + (m.maintenance || 0)}</p><p className="text-xs text-muted-foreground">{m.assigned || 0} assigned · {m.available || 0} available · {m.maintenance || 0} in service</p></div>
         <div className={card}><p className="text-xs text-muted-foreground">Active riders</p><p className="text-2xl font-semibold">{d.active_riders}</p></div>
         <div className={card}><p className="text-xs text-muted-foreground">Net owed by riders</p><p className="text-2xl font-semibold">{rwf(d.net_owed)}</p><p className="text-xs text-muted-foreground">{d.overdue_riders} rider(s) overdue</p></div>
-        <div className={card}><p className="text-xs text-muted-foreground">This week's charges</p><p className="text-2xl font-semibold">{rwf(d.this_week.due)}</p><p className="text-xs text-muted-foreground">{d.this_week.riders_charged} rider(s) from {d.this_week.week_start}</p></div>
+        <div className={card}><p className="text-xs text-muted-foreground">Charges due today</p><p className="text-2xl font-semibold">{rwf(d.due_today.due)}</p><p className="text-xs text-muted-foreground">{d.due_today.riders_charged} charge(s); riders are charged every 2 days</p></div>
       </div>
       <div className={card}>
         <h2 className="mb-3 font-semibold">Needs attention</h2>
@@ -109,10 +109,10 @@ export function FleetMotorcycles() {
     }, 'Motorcycle added.');
   };
   const doAssign = (id) => run(async () => {
-    // The server applies the standard weekly rate (RWF 35,000) unless a different one is sent.
+    // The server applies the standard charge (RWF 10,000 every 2 days) unless a different one is sent.
     await pb.post(`/api/fleet/motorcycles/${id}/assign`, { rider_id: assign[id] });
     await load();
-  }, 'Motorcycle assigned. Weekly charges start now.');
+  }, 'Motorcycle assigned. Charges every 2 days start now.');
   const doUnassign = (id) => run(async () => {
     if (!window.confirm('End this assignment? Unpaid charges after today are removed. Paid history is kept.')) return;
     await pb.post(`/api/fleet/motorcycles/${id}/unassign`, {});
@@ -186,6 +186,11 @@ export function FleetRiders() {
     await pb.post(`/api/fleet/riders/${id}/status`, { status });
     await load();
   }, `Rider set to ${status}.`);
+  // Creates the rider's private link. The old link stops working. The link is shown once, so it must be copied then.
+  const makeLink = (id) => run(async () => {
+    const r = await pb.post(`/api/fleet/riders/${id}/portal-link`, {});
+    window.prompt('Copy this private link and send it to the rider. It is shown only once.', `${window.location.origin}${r.path}`);
+  }, '');
   const showBalance = (id) => run(async () => {
     const r = await pb.get(`/api/fleet/riders/${id}`);
     window.alert(`${r.rider.full_name}\nBalance: ${r.balance > 0 ? `${rwf(r.balance)} owed` : r.balance < 0 ? `${rwf(-r.balance)} credit` : 'settled'}`);
@@ -218,6 +223,7 @@ export function FleetRiders() {
                 <td className={td}>{r.balance > 0 ? `${rwf(r.balance)} owed` : r.balance < 0 ? `${rwf(-r.balance)} credit` : 'Settled'}</td>
                 <td className={`${td} space-x-2`}>
                   <button className={btnGhost} onClick={() => showBalance(r.id)}>Details</button>
+                  <button className={btnGhost} onClick={() => makeLink(r.id)}>Portal link</button>
                   {r.status === 'active' ? <button className={btnGhost} onClick={() => setStatus(r.id, 'suspended')}>Suspend</button> : <button className={btnGhost} onClick={() => setStatus(r.id, 'active')}>Reactivate</button>}
                 </td>
               </tr>
@@ -250,7 +256,7 @@ export function FleetPayments() {
       await pb.post('/api/fleet/payments', form);
       setForm({ ...form, amount: '', reference: '', notes: '' });
       await load();
-    }, 'Payment recorded. It has been applied to the oldest unpaid weeks.');
+    }, 'Payment recorded. It has been applied to the oldest unpaid charges.');
   };
 
   return (

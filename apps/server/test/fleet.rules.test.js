@@ -26,15 +26,31 @@ test('toCsv starts with a byte-order mark and uses CRLF line endings', () => {
   assert.ok(out.includes('a,1\r\nb,2\r\n'));
 });
 
-test('chargeableWeeks charges the whole start week up to the current week', () => {
-  // Wed 2 Dec 2026 starts in the week of Mon 30 Nov. Today is Sun 6 Dec, still that week.
-  assert.deepEqual(rules.chargeableWeeks('2026-12-02', null, '2026-12-06'), ['2026-11-30']);
-  // Today is Mon 7 Dec, a new week, so one more charge.
-  assert.deepEqual(rules.chargeableWeeks('2026-12-02', null, '2026-12-07'), ['2026-11-30', '2026-12-07']);
+test('chargeablePeriods charges every 2 days from the start date, up to today', () => {
+  assert.deepEqual(rules.chargeablePeriods('2026-12-02', null, '2026-12-02'), ['2026-12-02']);
+  assert.deepEqual(rules.chargeablePeriods('2026-12-02', null, '2026-12-06'), ['2026-12-02', '2026-12-04', '2026-12-06']);
+  // A period that has not started yet is not charged.
+  assert.deepEqual(rules.chargeablePeriods('2026-12-02', null, '2026-12-03'), ['2026-12-02']);
 });
 
-test('chargeableWeeks stops at the week of the end date', () => {
-  assert.deepEqual(rules.chargeableWeeks('2026-12-02', '2026-12-10', '2026-12-30'), ['2026-11-30', '2026-12-07']);
+test('chargeablePeriods stops at the end date', () => {
+  assert.deepEqual(rules.chargeablePeriods('2026-12-02', '2026-12-05', '2026-12-30'), ['2026-12-02', '2026-12-04']);
+  // Ended before the first period: nothing is charged.
+  assert.deepEqual(rules.chargeablePeriods('2026-12-02', '2026-12-01', '2026-12-30'), []);
+});
+
+test('the standard 2-day charge is RWF 10,000 (RWF 35,000 a week)', () => {
+  assert.equal(Math.round((35000 / 7) * rules.PERIOD_DAYS), 10000);
+});
+
+test('contract fingerprint changes when the text changes', () => {
+  const { contractHash, hashToken, newPortalToken } = require('../src/fleet/contracts');
+  assert.equal(contractHash('abc'), contractHash('abc'));
+  assert.notEqual(contractHash('abc'), contractHash('abd'));
+  assert.equal(contractHash('abc').length, 64);
+  const token = newPortalToken();
+  assert.match(token, /^[a-f0-9]{64}$/);
+  assert.notEqual(hashToken(token), token);
 });
 
 test('planAllocations applies money to the oldest charges first and never over-applies', () => {

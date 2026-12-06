@@ -5,6 +5,7 @@ const TABS = [
   { to: '/fleet', label: 'Dashboard', end: true },
   { to: '/fleet/motorcycles', label: 'Motorcycles' },
   { to: '/fleet/riders', label: 'Riders' },
+  { to: '/fleet/contracts', label: 'Contracts' },
   { to: '/fleet/payments', label: 'Payments' },
   { to: '/fleet/expenses', label: 'Expenses' },
   { to: '/fleet/maintenance', label: 'Maintenance' },
@@ -16,7 +17,7 @@ export default function FleetLayout() {
     <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
       <header>
         <h1 className="text-2xl font-semibold text-foreground">Fleet</h1>
-        <p className="text-sm text-muted-foreground">Motorcycles, riders, weekly payments, expenses and service.</p>
+        <p className="text-sm text-muted-foreground">Motorcycles, riders, payments every 2 days, expenses and service.</p>
       </header>
       <nav className="flex flex-wrap gap-1 border-b border-border">
         {TABS.map((t) => (

@@ -31,6 +31,8 @@ import VendorPortalPage from '@/pages/vendor/VendorPortalPage';
 import VendorsPage from '@/pages/vendors/VendorsPage';
 import FleetLayout from '@/pages/fleet/FleetLayout';
 import { FleetDashboard, FleetMotorcycles, FleetRiders, FleetPayments, FleetExpenses, FleetMaintenance, FleetReports } from '@/pages/fleet/FleetPages';
+import { FleetContracts, FleetContractDetail } from '@/pages/fleet/FleetContracts';
+import RiderPortalPage from '@/pages/fleet/RiderPortalPage';
 import SolarKitPage from '@/pages/ops/SolarKitPage';
 import VendorDetailPage from '@/pages/vendors/VendorDetailPage';
 import StaffProfilePage from '@/pages/StaffProfilePage';
@@ -89,6 +91,8 @@ function App() {
           <Route path="/app" element={<InstallAppPage />} />
           <Route path="/join" element={<RedirectIfAuthed><JoinPage /></RedirectIfAuthed>} />
           <Route path="/staff/:key" element={<RedirectIfAuthed staffPage><StaffLoginPage /></RedirectIfAuthed>} />
+          {/* Rider's private page: reached from a personal link, no sign-in needed. */}
+          <Route path="/rider/:token" element={<RiderPortalPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
 
@@ -108,6 +112,8 @@ function App() {
             <Route path="expenses" element={<FleetExpenses />} />
             <Route path="maintenance" element={<FleetMaintenance />} />
             <Route path="reports" element={<FleetReports />} />
+            <Route path="contracts" element={<FleetContracts />} />
+            <Route path="contracts/:id" element={<FleetContractDetail />} />
           </Route>
           <Route path="/portal" element={<RequireAuth><PortalHomePage /></RequireAuth>} />
           <Route path="/portal/projects/:id" element={<RequireAuth><PortalProjectPage /></RequireAuth>} />

@@ -2,7 +2,7 @@
 const express = require('express');
 const pool = require('../../db');
 const { wrap } = require('../../fleet/http');
-const { todayKigali, addDays, mondayOf } = require('../../fleet/rules');
+const { todayKigali, addDays } = require('../../fleet/rules');
 
 const router = express.Router();
 
@@ -11,7 +11,6 @@ router.get(
   wrap(async (req, res) => {
     const today = todayKigali();
     const in30 = addDays(today, 30);
-    const thisWeek = mondayOf(today);
 
     const [motoRows] = await pool.query('SELECT status, COUNT(*) AS n FROM fleet_motorcycles GROUP BY status');
     const motorcycles = Object.fromEntries(motoRows.map((r) => [r.status, Number(r.n)]));
@@ -31,9 +30,10 @@ router.get(
          HAVING owed > 0) x`,
       [today]
     );
-    const [[weekCharges]] = await pool.query(
-      'SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS n FROM fleet_obligations WHERE week_start = ?',
-      [thisWeek]
+    // Charges that fall due today (each rider is charged every 2 days).
+    const [[dueToday]] = await pool.query(
+      'SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS n FROM fleet_obligations WHERE period_start = ?',
+      [today]
     );
     const [[docs]] = await pool.query(
       `SELECT
@@ -56,7 +56,7 @@ router.get(
       active_riders: Number(riders.n),
       net_owed: Number(owed.net_owed),
       overdue_riders: Number(overdue.n),
-      this_week: { due: Number(weekCharges.total), riders_charged: Number(weekCharges.n), week_start: thisWeek },
+      due_today: { due: Number(dueToday.total), riders_charged: Number(dueToday.n) },
       expiring_within_30_days: {
         insurance: Number(docs.insurance),
         inspection: Number(docs.inspection),
