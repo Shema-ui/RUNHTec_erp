@@ -97,6 +97,8 @@ export function canAccessModule(user, moduleKey) {
   if (!user || !user.role) return false;
   if (user.role === 'client' || user.role === 'vendor') return false;
   if (user.role === 'super_admin' || user.role === 'admin') return true;
+  // The fleet module is granted per person by an administrator (Users page), not by role.
+  if (moduleKey === 'fleet') return Number(user.can_manage_fleet) === 1;
   const allowed = MODULE_ACCESS[moduleKey];
   return Array.isArray(allowed) && allowed.includes(user.role);
 }

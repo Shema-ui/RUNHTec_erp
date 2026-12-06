@@ -390,6 +390,8 @@ async function runMigrations() {
     if (await ensureColumn(conn, 'users', 'can_upload_documents', 'TINYINT(1) NOT NULL DEFAULT 0')) {
       await conn.query("UPDATE users SET can_upload_documents = 1 WHERE role IN ('project_manager','hr','sales','accountant')");
     }
+    // Fleet module access, granted by an administrator. Admins always have access without this flag.
+    await ensureColumn(conn, 'users', 'can_manage_fleet', 'TINYINT(1) NOT NULL DEFAULT 0');
   } finally {
     conn.release();
   }
