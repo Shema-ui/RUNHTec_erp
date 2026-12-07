@@ -10,10 +10,10 @@ and the web app has not been compiled. Run the checklist below on a preview befo
 
 ## Current access (as of 7 December 2026)
 
-- **Only staff use the fleet module for now:** you and your team. Riders do not have access.
-- **Rider access is off.** `FLEET_RIDER_PORTAL` is not set to `on`, so the rider page and its API answer "not available yet", and creating new rider links is refused.
-- **All existing rider links were revoked.** On start-up the server clears every stored link, so turning rider access on later will not bring old links back. Riders get new links when access is on.
-- **To turn rider access on later:** set `FLEET_RIDER_PORTAL=on` on the server, then create a link for each rider from Fleet → Riders → Portal link.
+- **Staff access is unchanged:** admins, and anyone switched on for Fleet on the Users page.
+- **Rider access is reopened by setting `FLEET_RIDER_PORTAL=on`** in the server's environment (Render). Until that is set, the rider page and API answer "not available yet" and new rider links are refused.
+- **Old rider links stay revoked.** When rider access was switched off, the server cleared every stored link. Setting the switch to `on` does not restore them. Each rider needs a new link: Fleet → Riders → **Portal link**. The link is shown once, so copy it then.
+- **Riders' links never affect the ERP's own client or vendor portals.** Those use separate tokens and were not changed.
 - The web app has **not been compiled** in this environment (dependency install failed here). Run `npm install` and `npm run build` in `apps/web` on your machine, or check the build on the Render preview.
 
 ## Who can use it
