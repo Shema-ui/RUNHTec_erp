@@ -15,6 +15,7 @@ const clientScope = require('../clientScope');
 const staffScope = require('../staffScope');
 const { linkDocumentClient } = require('../clientAuto');
 const { syncProjectValue, hasInvoices } = require('../projectValue');
+const approvals = require('../approvals');
 
 // People newly put on a project (technicians on site or lead) get an alert.
 function teamOf(p) {
@@ -438,6 +439,8 @@ router.post('/:name/records', collectionMiddleware, requireAuth, upload.any(), a
         delete body.paid; // paying people is for the office
       }
     }
+    // Money records start at the beginning of the approval chain (see approvals.js).
+    if (approvals.isEntity(req.collectionName)) approvals.prepareCreate(req.collectionName, body);
     const invalid = validateBody(body);
     if (invalid) return res.status(400).json({ message: invalid });
     const id = genId();
@@ -497,6 +500,7 @@ router.post('/:name/records', collectionMiddleware, requireAuth, upload.any(), a
 
     const placeholders = columns.map(() => '?').join(', ');
     await pool.query(`INSERT INTO \`${def.table}\` (${columns.map((c) => `\`${c}\``).join(', ')}) VALUES (${placeholders})`, values);
+    if (approvals.isEntity(req.collectionName)) await approvals.submit(req.collectionName, id, req.user);
 
     let [rows] = await pool.query(`SELECT * FROM \`${def.table}\` WHERE id = ?`, [id]);
     // A client typed on a quotation/invoice (not picked from the CRM) is added to the CRM.
@@ -584,16 +588,12 @@ router.patch('/:name/records/:id', collectionMiddleware, requireAuth, upload.any
     if (req.collectionName === 'projects' && 'value' in body && Number(body.value) !== Number(before.value) && await hasInvoices(req.params.id)) {
       return res.status(400).json({ message: 'This project is invoiced, so its value comes from the invoices. Change the invoice instead.' });
     }
-    if (req.collectionName === 'project_costs') {
-      const approver = ['super_admin', 'admin', 'accountant'].includes(req.user.role);
-      if ('approved' in body) {
-        if (approver) body.approved_by_name = body.approved && Number(body.approved) ? (req.user.name || req.user.email || '') : '';
-        else { delete body.approved; delete body.approved_by_name; }
-      }
-      // Changing the amount after approval means it must be checked again.
-      if (!approver || !('approved' in body)) {
-        if (before && 'amount' in body && Number(body.amount) !== Number(before.amount)) { body.approved = 0; body.approved_by_name = ''; }
-      }
+    // Status, approval and payment fields follow the approval chain only (approvals.js).
+    let moneyChanged = false;
+    if (approvals.isEntity(req.collectionName)) {
+      const gate = await approvals.checkUpdate(req.collectionName, before, body);
+      if (gate.problem) return res.status(400).json({ message: gate.problem });
+      moneyChanged = gate.material;
     }
     const invalid = validateBody(body);
     if (invalid) return res.status(400).json({ message: invalid });
@@ -639,6 +639,7 @@ router.patch('/:name/records/:id', collectionMiddleware, requireAuth, upload.any
 
     values.push(req.params.id);
     await pool.query(`UPDATE \`${def.table}\` SET ${setClauses.join(', ')} WHERE id = ?`, values);
+    if (moneyChanged) await approvals.recordChange(req.collectionName, req.params.id, req.user);
 
     let [rows] = await pool.query(`SELECT * FROM \`${def.table}\` WHERE id = ?`, [req.params.id]);
     if (['quotations', 'invoices'].includes(req.collectionName) && !rows[0].client && await linkDocumentClient(def.table, rows[0])) {

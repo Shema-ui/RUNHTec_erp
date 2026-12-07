@@ -45,6 +45,7 @@ import PipelinePage from '@/pages/crm/PipelinePage';
 import InvoicesPage from '@/pages/invoices/InvoicesPage';
 import InvoiceFormPage from '@/pages/invoices/InvoiceFormPage';
 import InvoiceViewPage from '@/pages/invoices/InvoiceViewPage';
+import ApprovalsPage from '@/pages/approvals/ApprovalsPage';
 import SettingsPage from '@/pages/SettingsPage';
 import OrvioProfilePage from '@/pages/OrvioProfilePage';
 import RfqsPage from '@/pages/ops/RfqsPage';
@@ -125,6 +126,7 @@ function App() {
           <Route path="/announcements" element={<RequireAuth><RequireModule moduleKey="announcements"><AnnouncementsPage /></RequireModule></RequireAuth>} />
           <Route path="/offers" element={<RequireAuth><RequireModule moduleKey="offers"><OffersPage /></RequireModule></RequireAuth>} />
           <Route path="/referrals" element={<RequireAuth><RequireModule moduleKey="referrals"><ReferralsPage /></RequireModule></RequireAuth>} />
+          <Route path="/approvals" element={<RequireAuth><RequireModule moduleKey="approvals"><ApprovalsPage /></RequireModule></RequireAuth>} />
           <Route path="/client-messages" element={<RequireAuth><RequireModule moduleKey="client_messages"><ClientMessagesPage /></RequireModule></RequireAuth>} />
           <Route path="/search" element={<RequireAuth><SearchPage /></RequireAuth>} />
           <Route path="/items" element={<RequireAuth><RequireModule moduleKey="catalog"><CatalogPage /></RequireModule></RequireAuth>} />

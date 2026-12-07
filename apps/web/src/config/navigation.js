@@ -20,6 +20,7 @@ export const MODULE_NAV = [
   { key: 'maintenance', label: 'Maintenance', icon: Wrench, to: '/maintenance' },
   { key: 'invoices', label: 'Invoices', icon: ReceiptText, to: '/invoices' },
   { key: 'payments', label: 'Payments', icon: CreditCard, to: '/payments' },
+  { key: 'approvals', label: 'Approvals', icon: ShieldCheck, to: '/approvals' },
   { key: 'hr', label: 'HR & Contractors', icon: Users, to: '/hr' },
   { key: 'expenses', label: 'Expenses', icon: Receipt, to: '/expenses' },
   { key: 'reports', label: 'Reports', icon: BarChart3, to: '/reports' },

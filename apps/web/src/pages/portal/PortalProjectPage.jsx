@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet';
 import { Link, useParams } from 'react-router-dom';
 import {
-  ChevronLeft, ChevronRight, X, Camera, CheckCircle2, Circle, CalendarDays, MapPin, FileText, Download, Send, Loader2, Images, Columns2, Sparkles, BadgeCheck, LifeBuoy,
+  ChevronLeft, ChevronRight, X, Camera, CheckCircle2, Circle, CalendarDays, MapPin, FileText, Download, Send, Loader2, Images, Columns2, Sparkles, BadgeCheck, LifeBuoy, Users,
 } from 'lucide-react';
 import pb from '@/lib/pocketbaseClient';
 import { useToast } from '@/hooks/use-toast';
@@ -51,6 +51,51 @@ function Lightbox({ photos, index, onIndex, onClose }) {
       </div>
       {ph.caption && <p className="px-5 py-4 text-center text-sm text-white/90">{ph.caption}</p>}
     </div>
+  );
+}
+
+// The people on this project with their contact details, and the agreements signed for it.
+function TeamCard({ projectId, preview }) {
+  const [team, setTeam] = useState(null);
+  useEffect(() => {
+    if (preview) return undefined;
+    let live = true;
+    pb.get(`/api/client/projects/${projectId}/team`).then((t) => { if (live) setTeam(t); }).catch(() => { if (live) setTeam(null); });
+    return () => { live = false; };
+  }, [projectId, preview]);
+  if (!team) return null;
+  const people = [
+    team.project_manager && { role: 'Project manager', ...team.project_manager },
+    team.lead_technician && { role: 'Lead technician', ...team.lead_technician },
+    ...(team.technicians || []).map((t) => ({ role: 'Technician', ...t })),
+  ].filter(Boolean);
+  return (
+    <Card title="Your team" icon={Users}>
+      {people.length === 0 ? <p className="text-sm text-muted-foreground">Your team will appear here once the project is assigned.</p> : (
+        <ul className="space-y-2">
+          {people.map((p, i) => (
+            <li key={i} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 text-sm">
+              <div>
+                <p className="font-semibold">{p.name || 'Team member'}</p>
+                <p className="text-xs text-muted-foreground">{p.role}{p.job_title ? ` · ${p.job_title}` : ''}</p>
+              </div>
+              <div className="flex flex-wrap gap-3 text-xs">
+                {p.phone && <a className="font-medium text-[#881946]" href={`tel:${p.phone}`}>{p.phone}</a>}
+                {p.email && <a className="font-medium text-[#881946]" href={`mailto:${p.email}`}>{p.email}</a>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(team.agreements || []).length > 0 && (
+        <div className="mt-4 border-t pt-3">
+          <p className="mb-2 text-sm font-semibold">Signed agreements</p>
+          <ul className="space-y-1 text-sm">
+            {team.agreements.map((a) => <li key={a.id}>{a.title}: signed by {a.signed_name} on {dayLabel(a.signed_at)}</li>)}
+          </ul>
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -197,6 +242,8 @@ function ProjectView() {
                 </div>
               )}
           </Card>
+
+          <TeamCard projectId={id} preview={preview} />
 
           <Card title="Messages about this project" icon={Send} action={<Link to={`/portal/messages${keep}`} className="text-sm font-medium text-[#881946]">All messages</Link>}>
             {thread.length === 0 ? <p className="mb-3 text-sm text-muted-foreground">Questions or comments about this project? Write to the team here.</p> : (

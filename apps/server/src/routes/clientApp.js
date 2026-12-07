@@ -13,6 +13,7 @@ const { requireAuth, signToken, sanitizeUser, bcrypt } = require('../auth');
 const { notifyRoles, notifyUsers, notifyClient } = require('../notify');
 const { storeFile } = require('../files');
 const { createLimiter } = require('../rateLimit');
+const { createForAcceptance, sha256 } = require('../clientAgreements');
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 6 * 1024 * 1024, files: 5 } });
@@ -297,9 +298,25 @@ router.post('/quotes/:id/respond', requireAuth, clientOnly, async (req, res) => 
     const today = new Date().toISOString().slice(0, 10);
     const until = String(q.valid_until || '').slice(0, 10);
     if (/^\d{4}-\d{2}-\d{2}$/.test(until) && until < today) return res.status(409).json({ message: 'This quotation has expired. Ask us for an updated one.' });
+    let made = null;
     if (decision === 'accept') {
-      await pool.query("UPDATE quotations SET status = 'accepted', signed_at = UTC_TIMESTAMP(), signed_by_name = ?, client_response_note = ?, responded_at = UTC_TIMESTAMP() WHERE id = ?", [name, note, q.id]);
-      await pool.query("UPDATE clients SET status = 'active' WHERE id = ? AND status = 'lead'", [q.client]);
+      // One transaction: the acceptance, the agreement, and the draft invoice that waits for approval.
+      const conn = await pool.getConnection();
+      try {
+        await conn.beginTransaction();
+        const [upd] = await conn.query("UPDATE quotations SET status = 'accepted', signed_at = UTC_TIMESTAMP(), signed_by_name = ?, client_response_note = ?, responded_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'sent'", [name, note, q.id]);
+        if (!upd.affectedRows) { await conn.rollback(); return res.status(409).json({ message: 'This quotation was already answered.' }); }
+        await conn.query("UPDATE clients SET status = 'active' WHERE id = ? AND status = 'lead'", [q.client]);
+        const [full] = await conn.query('SELECT * FROM quotations WHERE id = ?', [q.id]);
+        made = await createForAcceptance(conn, full[0], { name, ip: req.ip, agent: req.get('user-agent') });
+        await conn.commit();
+      } catch (err) {
+        await conn.rollback().catch(() => {});
+        throw err;
+      } finally {
+        conn.release();
+      }
+      await notifyRoles(['super_admin', 'accountant'], 'approval', `Invoice ${made.invoiceNumber} was created from accepted quotation ${q.number} and needs approval before it can be sent.`, '/approvals').catch(() => {});
     } else {
       await pool.query("UPDATE quotations SET status = 'declined', client_response_note = ?, responded_at = UTC_TIMESTAMP() WHERE id = ?", [note, q.id]);
     }
@@ -308,7 +325,41 @@ router.post('/quotes/:id/respond', requireAuth, clientOnly, async (req, res) => 
     await notifyRoles(TEAM, 'quotation', decision === 'accept'
       ? `✅ ${who} ACCEPTED quotation ${q.number} in the app (signed by ${name}). Ready to start the project.${note ? ` Note: ${note.slice(0, 120)}` : ''}`
       : `${who} declined quotation ${q.number} in the app.${note ? ` Reason: ${note.slice(0, 150)}` : ''}`, `/quotations/${q.id}/view`);
-    res.json({ ok: true, status: decision === 'accept' ? 'accepted' : 'declined' });
+    res.json({ ok: true, status: decision === 'accept' ? 'accepted' : 'declined', agreement_id: made?.agreementId || null, invoice_number: made?.invoiceNumber || null });
+  } catch (err) { res.status(400).json({ message: err.message }); }
+});
+
+// ── Agreements and project team (the client's own records only) ──────────────
+// GET /api/client/agreements — signed agreements, with a check that the text is unchanged.
+router.get('/agreements', requireAuth, clientOnly, async (req, res) => {
+  try {
+    const [rows] = await pool.query('SELECT id, title, body, content_hash, signed_name, signed_at, quotation, project, created FROM client_agreements WHERE client = ? ORDER BY created DESC', [req.user.client]);
+    res.json(rows.map((r) => ({ ...r, integrity: sha256(r.body) === r.content_hash ? 'intact' : 'CHANGED' })));
+  } catch (err) { res.status(400).json({ message: err.message }); }
+});
+
+// GET /api/client/projects/:id/team — who is on the client's project, with contact details.
+router.get('/projects/:id/team', requireAuth, clientOnly, async (req, res) => {
+  try {
+    const [pr] = await pool.query('SELECT id, title, status, quotation, project_manager, lead_technician, assigned_technicians FROM projects WHERE id = ? AND client = ?', [req.params.id, req.user.client]);
+    const p = pr[0];
+    if (!p) return res.status(404).json({ message: 'Project not found.' });
+    let techIds = p.assigned_technicians;
+    if (typeof techIds === 'string') { try { techIds = JSON.parse(techIds); } catch (_) { techIds = []; } }
+    const ids = [...new Set([p.project_manager, p.lead_technician, ...(Array.isArray(techIds) ? techIds : [])].filter(Boolean))];
+    const people = new Map();
+    if (ids.length) {
+      const [users] = await pool.query('SELECT id, name, email, phone, job_title FROM users WHERE id IN (?)', [ids]);
+      for (const u of users) people.set(u.id, { name: u.name || '', job_title: u.job_title || '', phone: u.phone || '', email: u.email || '' });
+    }
+    const [agreements] = await pool.query('SELECT id, title, signed_name, signed_at FROM client_agreements WHERE client = ? AND (project = ? OR quotation = ?) ORDER BY created DESC', [req.user.client, p.id, p.quotation || '']);
+    res.json({
+      project: { id: p.id, title: p.title, status: p.status },
+      project_manager: people.get(p.project_manager) || null,
+      lead_technician: people.get(p.lead_technician) || null,
+      technicians: (Array.isArray(techIds) ? techIds : []).filter((x) => x && x !== p.lead_technician).map((x) => people.get(x)).filter(Boolean),
+      agreements,
+    });
   } catch (err) { res.status(400).json({ message: err.message }); }
 });
 

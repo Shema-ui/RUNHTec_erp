@@ -94,6 +94,7 @@ async function main() {
   app.use('/api/onboarding', require('./routes/onboarding'));
   app.use('/api/work-history', require('./routes/workHistory'));
   app.use('/api/receipts', require('./routes/receipts'));
+  app.use('/api/approvals', require('./routes/approvals'));
   // Fleet module: gated to /api/fleet paths, with its own error messages.
   app.use(require('./routes/fleet'));
 
