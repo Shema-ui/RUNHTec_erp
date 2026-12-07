@@ -1,6 +1,10 @@
 // Fleet pages. Each one talks to /api/fleet through the ERP's API client, which sends the sign-in token.
 import { useEffect, useState } from 'react';
 import pb from '@/lib/pocketbaseClient';
+import { Bike, Zap, Users, Wallet, AlertTriangle } from 'lucide-react';
+
+// RUNHTec brand (burgundy, with the logo's red and blue) plus green for the electric fleet.
+const BRAND = { burgundy: '#881946', red: '#d92d3a', blue: '#0a50c8', green: '#16a34a', amber: '#d97706' };
 
 const rwf = (n) => `RWF ${Number(n || 0).toLocaleString('en-US')}`;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -66,23 +70,84 @@ export function FleetDashboard() {
   if (!d) return <p className="text-sm text-muted-foreground">Loading…</p>;
   const m = d.motorcycles || {};
   const exp = d.expiring_within_30_days;
+  const assigned = m.assigned || 0;
+  const available = m.available || 0;
+  const inService = m.maintenance || 0;
+  const total = assigned + available + inService;
+  const attention = [
+    ['Insurance expiring in 30 days', exp.insurance, BRAND.red],
+    ['Inspection expiring in 30 days', exp.inspection, BRAND.amber],
+    ['Rider licences expiring in 30 days', exp.licences, BRAND.amber],
+    ['Services due in the next 14 days', d.services_due_within_14_days, BRAND.blue],
+  ];
   return (
     <div className="space-y-6">
+      <section
+        className="relative overflow-hidden rounded-2xl p-6 text-white shadow-md"
+        style={{ background: `radial-gradient(circle at 100% 0%, rgba(22,163,74,0.45), transparent 45%), linear-gradient(120deg, ${BRAND.burgundy}, #5b0f2f)` }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-sm text-white/70">RUNHTec electric fleet</p>
+            <h2 className="mt-1 text-2xl font-bold">Today at a glance</h2>
+            <p className="mt-1 text-sm text-white/80">{d.active_riders} active riders · {d.overdue_riders} overdue</p>
+          </div>
+          <span className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-white shadow" style={{ background: BRAND.green }}>
+            <Zap className="h-4 w-4" /> Electric fleet
+          </span>
+        </div>
+      </section>
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className={card}><p className="text-xs text-muted-foreground">Motorcycles</p><p className="text-2xl font-semibold">{(m.available || 0) + (m.assigned || 0) + (m.maintenance || 0)}</p><p className="text-xs text-muted-foreground">{m.assigned || 0} assigned · {m.available || 0} available · {m.maintenance || 0} in service</p></div>
-        <div className={card}><p className="text-xs text-muted-foreground">Active riders</p><p className="text-2xl font-semibold">{d.active_riders}</p></div>
-        <div className={card}><p className="text-xs text-muted-foreground">Net owed by riders</p><p className="text-2xl font-semibold">{rwf(d.net_owed)}</p><p className="text-xs text-muted-foreground">{d.overdue_riders} rider(s) overdue</p></div>
-        <div className={card}><p className="text-xs text-muted-foreground">Charges due today</p><p className="text-2xl font-semibold">{rwf(d.due_today.due)}</p><p className="text-xs text-muted-foreground">{d.due_today.riders_charged} charge(s); riders are charged every 2 days</p></div>
+        <Stat label="Motorcycles" value={total} note={`${assigned} assigned · ${available} available · ${inService} in service`} color={BRAND.burgundy} icon={Bike} />
+        <Stat label="Active riders" value={d.active_riders} note="Riders currently active on the fleet" color={BRAND.green} icon={Users} />
+        <Stat label="Net owed by riders" value={rwf(d.net_owed)} note={`${d.overdue_riders} rider(s) overdue`} color={BRAND.blue} icon={Wallet} />
+        <Stat label="Charges due today" value={rwf(d.due_today.due)} note={`${d.due_today.riders_charged} charge(s). Riders are charged every 2 days`} color={BRAND.red} icon={AlertTriangle} />
       </div>
-      <div className={card}>
-        <h2 className="mb-3 font-semibold">Needs attention</h2>
-        <ul className="list-disc space-y-1 pl-5 text-sm">
-          <li>Insurance expiring in 30 days: {exp.insurance}</li>
-          <li>Inspection expiring in 30 days: {exp.inspection}</li>
-          <li>Rider licences expiring in 30 days: {exp.licences}</li>
-          <li>Services due in the next 14 days: {d.services_due_within_14_days}</li>
-        </ul>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className={`${card} lg:col-span-2`}>
+          <h2 className="mb-4 font-semibold text-foreground">Motorcycle status</h2>
+          <div className="flex h-3 overflow-hidden rounded-full bg-muted">
+            {[[assigned, BRAND.green, 'Assigned'], [available, BRAND.blue, 'Available'], [inService, BRAND.red, 'In service']].map(([n, c, l]) => (
+              n > 0 && <span key={l} title={`${l}: ${n}`} style={{ width: `${(n / (total || 1)) * 100}%`, background: c }} />
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-5 text-xs text-muted-foreground">
+            {[[assigned, BRAND.green, 'Assigned'], [available, BRAND.blue, 'Available'], [inService, BRAND.red, 'In service']].map(([n, c, l]) => (
+              <span key={l} className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: c }} />{l}: <b className="text-foreground">{n}</b></span>
+            ))}
+          </div>
+        </div>
+
+        <div className={card}>
+          <h2 className="mb-4 font-semibold text-foreground">Needs attention</h2>
+          <ul className="space-y-2">
+            {attention.map(([label, n, c]) => (
+              <li key={label} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 py-2 pl-3 pr-3 text-sm" style={{ borderLeft: `4px solid ${c}` }}>
+                <span className="text-foreground">{label}</span>
+                <b style={{ color: c }}>{n}</b>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
+    </div>
+  );
+}
+
+function Stat({ label, value, note, color, icon: Icon }) {
+  return (
+    <div className="relative overflow-hidden rounded-xl border border-border bg-card p-5 shadow-sm">
+      <span className="absolute inset-x-0 top-0 h-1" style={{ background: color }} />
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
+          <p className="mt-1 text-2xl font-bold text-foreground">{value}</p>
+        </div>
+        <span className="rounded-lg p-2 text-white" style={{ background: color }}><Icon className="h-5 w-5" /></span>
+      </div>
+      {note && <p className="mt-2 text-xs text-muted-foreground">{note}</p>}
     </div>
   );
 }
