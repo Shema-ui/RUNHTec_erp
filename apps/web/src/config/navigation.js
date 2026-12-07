@@ -1,4 +1,4 @@
-import {LayoutDashboard, Contact, Building2, FileQuestion, FileText, FolderKanban, Wrench, Receipt, ReceiptText, CreditCard, Users, BarChart3, FolderArchive, Settings, ShieldCheck, ScrollText, Bell, Tags, MessagesSquare, Truck, Sun, Megaphone, Briefcase, Gift} from 'lucide-react';
+import {LayoutDashboard, Contact, Building2, FileQuestion, FileText, FolderKanban, Wrench, Receipt, ReceiptText, CreditCard, Users, BarChart3, FolderArchive, Settings, ShieldCheck, ScrollText, Bell, Tags, MessagesSquare, Truck, Sun, Megaphone, Briefcase, Gift, Bike} from 'lucide-react';
 
 // Primary operating modules. `to` is null for placeholders that are not yet
 // wired to a working module (navigation-only per current scope).
@@ -11,6 +11,7 @@ export const MODULE_NAV = [
   { key: 'solar_kit', label: 'Solar Kit Builder', icon: Sun, to: '/solar-kit' },
   { key: 'catalog', label: 'Items & Prices', icon: Tags, to: '/items' },
   { key: 'vendors', label: 'Vendors', icon: Truck, to: '/vendors' },
+  { key: 'fleet', label: 'Fleet', icon: Bike, to: '/fleet' },
   { key: 'client_messages', label: 'Client Messages', icon: MessagesSquare, to: '/client-messages' },
   { key: 'announcements', label: 'Client App News', icon: Megaphone, to: '/announcements' },
   { key: 'projects', label: 'Projects', icon: FolderKanban, to: '/projects' },

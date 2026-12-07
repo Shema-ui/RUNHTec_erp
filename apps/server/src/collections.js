@@ -325,7 +325,7 @@ const collections = {
   },
   users: {
     table: 'users',
-    fields: ['id', 'email', 'name', 'job_title', 'department', 'phone', 'role', 'status', 'profile_completed', 'registration_complete', 'can_upload_documents', 'client', 'vendor', 'created', 'updated'],
+    fields: ['id', 'email', 'name', 'job_title', 'department', 'phone', 'role', 'status', 'profile_completed', 'registration_complete', 'can_upload_documents', 'can_manage_fleet', 'client', 'vendor', 'created', 'updated'],
     relations: {},
     rules: {
       list: (u, r) => READY(u) || r?.id === u?.id,

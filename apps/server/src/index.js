@@ -41,6 +41,9 @@ async function main() {
   await runMigrations();
   await bootstrapAdmin();
   require('./jobs').startJobs();
+  require('./fleet/scheduler').startFleetJobs();
+  // Rider access is off for now: any existing rider links are revoked at start-up.
+  require('./fleet/portalAccess').revokeRiderLinksIfOff().catch((e) => console.error('fleet rider links:', e.message));
   // Recovery: the private staff sign-in link is printed here (Render → Logs).
   try { const { getStaffKey, staffLink } = require('./staffKey'); console.log(`[staff-link] Staff sign-in: ${staffLink(await getStaffKey())}`); } catch (e) { console.error('staff link:', e.message); }
 
@@ -91,6 +94,8 @@ async function main() {
   app.use('/api/onboarding', require('./routes/onboarding'));
   app.use('/api/work-history', require('./routes/workHistory'));
   app.use('/api/receipts', require('./routes/receipts'));
+  // Fleet module: gated to /api/fleet paths, with its own error messages.
+  app.use(require('./routes/fleet'));
 
   app.use((req, res) => res.status(404).json({ message: 'Not found.' }));
   // eslint-disable-next-line no-unused-vars

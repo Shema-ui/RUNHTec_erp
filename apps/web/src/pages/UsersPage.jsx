@@ -91,6 +91,17 @@ export default function UsersPage() {
     load();
   }, []);
 
+  // Fleet module access (see server fleet/access.js). Admins always have it, so the switch is for other roles.
+  const toggleFleet = async (u) => {
+    const next = Number(u.can_manage_fleet) === 1 ? 0 : 1;
+    try {
+      await pb.collection('users').update(u.id, { can_manage_fleet: next });
+      logActivity(next ? 'Allowed fleet access' : 'Removed fleet access', u.email);
+      toast({ title: next ? 'Fleet access granted' : 'Fleet access removed', description: u.email });
+      load();
+    } catch (err) { toast({ title: 'Action failed', description: err.message, variant: 'destructive' }); }
+  };
+
   const toggleUpload = async (u) => {
     const next = Number(u.can_upload_documents) === 1 ? 0 : 1;
     try {
@@ -162,6 +173,7 @@ export default function UsersPage() {
                 <th className="px-5 py-3 font-semibold">Department</th>
                 <th className="px-5 py-3 font-semibold">Profile</th>
                 <th className="px-5 py-3 font-semibold">Uploads</th>
+                <th className="px-5 py-3 font-semibold">Fleet</th>
                 <th className="px-5 py-3 text-right font-semibold">Actions</th>
               </tr>
             </thead>
@@ -215,6 +227,14 @@ export default function UsersPage() {
                           <button onClick={() => toggleUpload(u)} role="switch" aria-checked={Number(u.can_upload_documents) === 1} aria-label={`Document uploads for ${u.email}`}
                             className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${Number(u.can_upload_documents) === 1 ? 'bg-primary' : 'bg-slate-300'}`}>
                             <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${Number(u.can_upload_documents) === 1 ? 'translate-x-5' : 'translate-x-0.5'}`} />
+                          </button>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        {isSuper || u.role === 'admin' ? <span className="text-xs text-muted-foreground">Always</span> : (
+                          <button onClick={() => toggleFleet(u)} role="switch" aria-checked={Number(u.can_manage_fleet) === 1} aria-label={`Fleet access for ${u.email}`}
+                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${Number(u.can_manage_fleet) === 1 ? 'bg-primary' : 'bg-slate-300'}`}>
+                            <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${Number(u.can_manage_fleet) === 1 ? 'translate-x-5' : 'translate-x-0.5'}`} />
                           </button>
                         )}
                       </td>
