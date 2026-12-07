@@ -1,6 +1,6 @@
 // Fleet module shell: its own header and sub-navigation, separate from the main ERP sidebar.
-import { NavLink, Outlet } from 'react-router-dom';
-import { Zap } from 'lucide-react';
+import { Link, NavLink, Outlet } from 'react-router-dom';
+import { ArrowLeft, Zap } from 'lucide-react';
 
 const TABS = [
   { to: '/fleet', label: 'Dashboard', end: true },
@@ -16,6 +16,12 @@ const TABS = [
 export default function FleetLayout() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
+      <Link
+        to="/dashboard"
+        className="inline-flex items-center gap-2 rounded-lg border border-border bg-white px-3 py-2 text-sm font-medium text-foreground shadow-sm hover:bg-muted"
+      >
+        <ArrowLeft className="h-4 w-4" /> Back to ERP dashboard
+      </Link>
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold" style={{ color: '#881946' }}>Fleet</h1>
