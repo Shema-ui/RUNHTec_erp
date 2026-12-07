@@ -42,6 +42,8 @@ async function main() {
   await bootstrapAdmin();
   require('./jobs').startJobs();
   require('./fleet/scheduler').startFleetJobs();
+  // Rider access is off for now: any existing rider links are revoked at start-up.
+  require('./fleet/portalAccess').revokeRiderLinksIfOff().catch((e) => console.error('fleet rider links:', e.message));
   // Recovery: the private staff sign-in link is printed here (Render → Logs).
   try { const { getStaffKey, staffLink } = require('./staffKey'); console.log(`[staff-link] Staff sign-in: ${staffLink(await getStaffKey())}`); } catch (e) { console.error('staff link:', e.message); }
 

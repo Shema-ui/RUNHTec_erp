@@ -8,6 +8,7 @@ const { withTransaction, auditFleet } = require('../../fleet/db');
 const { generateObligations, riderBalance, openObligations } = require('../../fleet/obligations');
 const { todayKigali, DAILY_RATE, billingPeriods } = require('../../fleet/rules');
 const { buildContractBody, contractHash, newPortalToken, hashToken } = require('../../fleet/contracts');
+const { riderPortalEnabled } = require('../../fleet/portalAccess');
 
 // Standard charge: RWF 6,000 a day, not charged on Sundays (so RWF 12,000 per 2 days, less on a period with a Sunday).
 const DEFAULT_DAILY_RATE = DAILY_RATE;
@@ -356,6 +357,7 @@ router.post(
   '/api/fleet/riders/:id/portal-link',
   wrap(async (req, res) => {
     const id = v.id(req.params.id, 'Rider');
+    if (!riderPortalEnabled()) throw new ValidationError('Rider access is switched off for now. It will be turned on later.', 403);
     const token = newPortalToken();
     await withTransaction(async (conn) => {
       const [[rider]] = await conn.query('SELECT id, full_name FROM fleet_riders WHERE id = ? FOR UPDATE', [id]);

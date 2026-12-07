@@ -11,6 +11,13 @@ const { riderBalance } = require('../../fleet/obligations');
 const { contractHash, hashToken } = require('../../fleet/contracts');
 
 const router = express.Router();
+const { riderPortalEnabled } = require('../../fleet/portalAccess');
+
+// Rider access is switched off for now. Every portal route answers "not available" until it is turned on.
+router.use('/api/rider-portal', (req, res, next) => {
+  if (riderPortalEnabled()) return next();
+  return res.status(404).json({ message: 'Rider access is not available yet.' });
+});
 const normName = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
 async function riderFromToken(conn, token) {
