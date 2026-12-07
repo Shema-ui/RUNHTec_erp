@@ -1,8 +1,9 @@
-// Rider access switch. Riders are off for now: only staff use the fleet module.
-// Set FLEET_RIDER_PORTAL=on to turn rider access on later. It is off unless set to "on".
+// Rider access switch. Riders are ON in the code. To switch them off without a code change,
+// set FLEET_RIDER_PORTAL=off on the server.
 const pool = require('../db');
 
-const riderPortalEnabled = () => String(process.env.FLEET_RIDER_PORTAL || '').trim().toLowerCase() === 'on';
+const RIDER_PORTAL_ON = true;
+const riderPortalEnabled = () => String(process.env.FLEET_RIDER_PORTAL || '').trim().toLowerCase() !== 'off' && RIDER_PORTAL_ON;
 
 // While riders are off, every existing private link is revoked for good. The stored hashes are cleared,
 // so turning the switch on later does not bring old links back. Riders get new links when access is on.

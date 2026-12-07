@@ -11,7 +11,7 @@ and the web app has not been compiled. Run the checklist below on a preview befo
 ## Current access (as of 7 December 2026)
 
 - **Staff access is unchanged:** admins, and anyone switched on for Fleet on the Users page.
-- **Rider access is reopened by setting `FLEET_RIDER_PORTAL=on`** in the server's environment (Render). Until that is set, the rider page and API answer "not available yet" and new rider links are refused.
+- **Rider access is on.** It is set in the code (`RIDER_PORTAL_ON` in `apps/server/src/fleet/portalAccess.js`). To switch it off without a code change, set `FLEET_RIDER_PORTAL=off` on the server.
 - **Old rider links stay revoked.** When rider access was switched off, the server cleared every stored link. Setting the switch to `on` does not restore them. Each rider needs a new link: Fleet → Riders → **Portal link**. The link is shown once, so copy it then.
 - **Riders' links never affect the ERP's own client or vendor portals.** Those use separate tokens and were not changed.
 - The web app has **not been compiled** in this environment (dependency install failed here). Run `npm install` and `npm run build` in `apps/web` on your machine, or check the build on the Render preview.
