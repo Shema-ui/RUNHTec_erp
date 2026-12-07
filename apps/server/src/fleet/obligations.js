@@ -3,7 +3,7 @@
 const pool = require('../db');
 const { genId } = require('../idGen');
 const { withTransaction } = require('./db');
-const { todayKigali, chargeablePeriods, planAllocations } = require('./rules');
+const { todayKigali, chargeablePeriods, periodCharge, planAllocations } = require('./rules');
 
 async function lockRider(conn, riderId) {
   const [rows] = await conn.query('SELECT id FROM fleet_riders WHERE id = ? FOR UPDATE', [riderId]);
@@ -86,7 +86,7 @@ async function generateObligations({ riderId } = {}) {
     created += await withTransaction(async (conn) => {
       if (!(await lockRider(conn, id))) return 0;
       const [assignments] = await conn.query(
-        'SELECT id, start_date, end_date, period_rate FROM fleet_assignments WHERE rider_id = ?',
+        'SELECT id, start_date, end_date, daily_rate FROM fleet_assignments WHERE rider_id = ?',
         [id]
       );
       let n = 0;
@@ -96,7 +96,7 @@ async function generateObligations({ riderId } = {}) {
           const [res] = await conn.query(
             `INSERT IGNORE INTO fleet_obligations (id, assignment_id, rider_id, period_start, due_date, amount)
              VALUES (?, ?, ?, ?, ?, ?)`,
-            [genId(), a.id, id, period, period, a.period_rate]
+            [genId(), a.id, id, period, period, periodCharge(period, a.daily_rate, a.end_date)]
           );
           n += res.affectedRows;
         }

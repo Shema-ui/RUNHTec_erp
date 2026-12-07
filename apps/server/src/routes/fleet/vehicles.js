@@ -6,11 +6,11 @@ const { wrap, ValidationError } = require('../../fleet/http');
 const v = require('../../fleet/validate');
 const { withTransaction, auditFleet } = require('../../fleet/db');
 const { generateObligations, riderBalance, openObligations } = require('../../fleet/obligations');
-const { todayKigali, PERIOD_DAYS } = require('../../fleet/rules');
+const { todayKigali, DAILY_RATE } = require('../../fleet/rules');
 const { buildContractBody, contractHash, newPortalToken, hashToken } = require('../../fleet/contracts');
 
-// Standard charge: RWF 35,000 a week, so RWF 10,000 every 2 days.
-const DEFAULT_PERIOD_RATE = Math.round((35000 / 7) * PERIOD_DAYS);
+// Standard charge: RWF 6,000 a day, not charged on Sundays (so RWF 12,000 per 2 days, less on a period with a Sunday).
+const DEFAULT_DAILY_RATE = DAILY_RATE;
 
 const router = express.Router();
 const MOTO_SETTABLE = ['available', 'maintenance', 'inactive'];
@@ -89,7 +89,7 @@ router.get(
     const [[moto]] = await pool.query('SELECT * FROM fleet_motorcycles WHERE id = ?', [id]);
     if (!moto) throw new ValidationError('Motorcycle not found.', 404);
     const [assignments] = await pool.query(
-      `SELECT a.id, a.start_date, a.end_date, a.period_rate, r.id AS rider_id, r.full_name
+      `SELECT a.id, a.start_date, a.end_date, a.daily_rate, r.id AS rider_id, r.full_name
        FROM fleet_assignments a JOIN fleet_riders r ON r.id = a.rider_id
        WHERE a.motorcycle_id = ? ORDER BY a.start_date DESC, a.id DESC`,
       [id]
@@ -149,7 +149,7 @@ router.post(
     const body = req.body || {};
     const riderId = v.id(body.rider_id, 'Rider');
     const startDate = v.optionalDate(body.start_date, 'Start date') || todayKigali();
-    const periodRate = v.whole(body.period_rate || DEFAULT_PERIOD_RATE, 'Charge per 2 days', 1, 10000000);
+    const dailyRate = v.whole(body.daily_rate || DEFAULT_DAILY_RATE, 'Daily rate', 1, 10000000);
 
     const assignmentId = genId();
     await withTransaction(async (conn) => {
@@ -168,18 +168,18 @@ router.post(
       if (riderOpen.length) throw new ValidationError(`${rider.full_name} already has a motorcycle. Unassign it first.`, 409);
 
       await conn.query(
-        'INSERT INTO fleet_assignments (id, motorcycle_id, rider_id, start_date, period_rate) VALUES (?, ?, ?, ?, ?)',
-        [assignmentId, motoId, riderId, startDate, periodRate]
+        'INSERT INTO fleet_assignments (id, motorcycle_id, rider_id, start_date, daily_rate) VALUES (?, ?, ?, ?, ?)',
+        [assignmentId, motoId, riderId, startDate, dailyRate]
       );
       await conn.query("UPDATE fleet_motorcycles SET status = 'assigned' WHERE id = ?", [motoId]);
       // The hire contract is created now, and the rider signs it through their portal link.
-      const contractBody = buildContractBody({ rider, motorcycle: moto, startDate, periodRate });
+      const contractBody = buildContractBody({ rider, motorcycle: moto, startDate, dailyRate });
       await conn.query(
         'INSERT INTO fleet_contracts (id, assignment_id, rider_id, motorcycle_id, body, content_hash) VALUES (?, ?, ?, ?, ?, ?)',
         [genId(), assignmentId, riderId, motoId, contractBody, contractHash(contractBody)]
       );
       await auditFleet(conn, req.user, 'assigned', 'fleet motorcycle', motoId, {
-        registration_no: moto.registration_no, rider: rider.full_name, start_date: startDate, period_rate: periodRate,
+        registration_no: moto.registration_no, rider: rider.full_name, start_date: startDate, daily_rate: dailyRate,
       });
     });
     await generateObligations({ riderId });
@@ -263,7 +263,7 @@ router.get(
       nationalId = rider.national_id;
     }
     const [assignments] = await pool.query(
-      `SELECT a.id, a.start_date, a.end_date, a.period_rate, m.id AS motorcycle_id, m.registration_no
+      `SELECT a.id, a.start_date, a.end_date, a.daily_rate, m.id AS motorcycle_id, m.registration_no
        FROM fleet_assignments a JOIN fleet_motorcycles m ON m.id = a.motorcycle_id
        WHERE a.rider_id = ? ORDER BY a.start_date DESC, a.id DESC`,
       [id]

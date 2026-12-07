@@ -49,6 +49,22 @@ function chargeablePeriods(startYmd, endYmd, todayYmd, days = PERIOD_DAYS) {
   return periods;
 }
 
+// Standard rate: RWF 6,000 per day, charged on every day except Sunday (Sunday is free for the rider).
+const DAILY_RATE = 6000;
+const isSunday = (ymd) => new Date(`${ymd}T00:00:00Z`).getUTCDay() === 0;
+
+// Amount for one period: the daily rate for each non-Sunday day in the period. Days after the end date are not charged.
+// A 2-day period is 12,000, or 6,000 when one of its days is a Sunday.
+function periodCharge(startYmd, dailyRate, endYmd, days = PERIOD_DAYS) {
+  let total = 0;
+  for (let i = 0; i < days; i++) {
+    const day = addDays(startYmd, i);
+    if (endYmd && day > endYmd) break;
+    if (!isSunday(day)) total += dailyRate;
+  }
+  return total;
+}
+
 // open: [{ id, owed }], oldest first. available: money from one payment not yet applied.
 // Returns [{ obligation_id, amount }]. The oldest obligations are cleared first.
 function planAllocations(open, available) {
@@ -88,6 +104,9 @@ module.exports = {
   monthRange,
   chargeablePeriods,
   PERIOD_DAYS,
+  DAILY_RATE,
+  isSunday,
+  periodCharge,
   planAllocations,
   csvCell,
   toCsv,

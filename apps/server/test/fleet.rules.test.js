@@ -39,8 +39,21 @@ test('chargeablePeriods stops at the end date', () => {
   assert.deepEqual(rules.chargeablePeriods('2026-12-02', '2026-12-01', '2026-12-30'), []);
 });
 
-test('the standard 2-day charge is RWF 10,000 (RWF 35,000 a week)', () => {
-  assert.equal(Math.round((35000 / 7) * rules.PERIOD_DAYS), 10000);
+test('a 2-day period is RWF 12,000 at RWF 6,000 a day, with no charge on Sundays', () => {
+  assert.equal(rules.DAILY_RATE, 6000);
+  assert.equal(rules.isSunday('2026-12-06'), true); // Sunday
+  assert.equal(rules.isSunday('2026-12-07'), false); // Monday
+  // Mon + Tue
+  assert.equal(rules.periodCharge('2026-12-07', 6000, null), 12000);
+  // Sun + Mon: the Sunday is free
+  assert.equal(rules.periodCharge('2026-12-06', 6000, null), 6000);
+  // Sat + Sun: the Sunday is free
+  assert.equal(rules.periodCharge('2026-12-05', 6000, null), 6000);
+});
+
+test('periodCharge does not charge days after the end date', () => {
+  assert.equal(rules.periodCharge('2026-12-07', 6000, '2026-12-07'), 6000);
+  assert.equal(rules.periodCharge('2026-12-07', 6000, '2026-12-06'), 0);
 });
 
 test('contract fingerprint changes when the text changes', () => {

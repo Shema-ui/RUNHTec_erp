@@ -38,7 +38,7 @@ router.get(
     if (!rider) throw invalidLink();
 
     const [[assignment]] = await pool.query(
-      `SELECT a.start_date, a.period_rate, m.registration_no, m.make, m.model
+      `SELECT a.start_date, a.daily_rate, m.registration_no, m.make, m.model
        FROM fleet_assignments a JOIN fleet_motorcycles m ON m.id = a.motorcycle_id
        WHERE a.rider_id = ? AND a.end_date IS NULL`,
       [rider.id]

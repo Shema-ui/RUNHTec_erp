@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS fleet_assignments (
   rider_id VARCHAR(20) NOT NULL,
   start_date DATE NOT NULL,
   end_date DATE NULL,
-  period_rate INT UNSIGNED NOT NULL,
+  daily_rate INT UNSIGNED NOT NULL,
   open_motorcycle TINYINT GENERATED ALWAYS AS (IF(end_date IS NULL, 1, NULL)) STORED,
   open_rider TINYINT GENERATED ALWAYS AS (IF(end_date IS NULL, 1, NULL)) STORED,
   created DATETIME DEFAULT CURRENT_TIMESTAMP,

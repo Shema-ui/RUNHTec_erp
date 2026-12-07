@@ -109,10 +109,10 @@ export function FleetMotorcycles() {
     }, 'Motorcycle added.');
   };
   const doAssign = (id) => run(async () => {
-    // The server applies the standard charge (RWF 10,000 every 2 days) unless a different one is sent.
+    // The server applies the standard daily rate (RWF 6,000, no charge on Sundays) unless a different one is sent.
     await pb.post(`/api/fleet/motorcycles/${id}/assign`, { rider_id: assign[id] });
     await load();
-  }, 'Motorcycle assigned. Charges every 2 days start now.');
+  }, 'Motorcycle assigned. Daily charges start now.');
   const doUnassign = (id) => run(async () => {
     if (!window.confirm('End this assignment? Unpaid charges after today are removed. Paid history is kept.')) return;
     await pb.post(`/api/fleet/motorcycles/${id}/unassign`, {});

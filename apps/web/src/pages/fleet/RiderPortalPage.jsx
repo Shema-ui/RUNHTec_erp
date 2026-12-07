@@ -50,7 +50,7 @@ export default function RiderPortalPage() {
       <div className={card}>
         <p className="text-sm text-muted-foreground">Hello</p>
         <h1 className="text-xl font-semibold">{data.rider.full_name}</h1>
-        {m ? <p className="text-sm">Motorcycle: {m.make} {m.model} ({m.registration_no}) · {rwf(m.period_rate)} every 2 days</p> : <p className="text-sm text-muted-foreground">No motorcycle assigned right now.</p>}
+        {m ? <p className="text-sm">Motorcycle: {m.make} {m.model} ({m.registration_no}) · {rwf(m.daily_rate)} a day, no charge on Sundays</p> : <p className="text-sm text-muted-foreground">No motorcycle assigned right now.</p>}
         <p className="mt-3 text-base">Balance: <strong>{data.balance > 0 ? `${rwf(data.balance)} owed` : data.balance < 0 ? `${rwf(-data.balance)} credit` : 'Settled'}</strong></p>
       </div>
       {notice && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</div>}

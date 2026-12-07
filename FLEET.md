@@ -16,8 +16,9 @@ and the web app has not been compiled. Run the checklist below on a preview befo
 
 ## Business rules (confirm these with the business)
 
-- **Charge every 2 days.** Default RWF 10,000 per period (the same as RWF 35,000 a week). The rate is set per assignment.
-- Periods start on the assignment's start date and repeat every 2 days. Each charge is due on the first day of its period.
+- **RWF 6,000 per day, with no charge on Sundays.** The rate is set per assignment (default 6,000).
+- Charges are grouped in 2-day periods from the assignment's start date. Each period is charged 6,000 for each non-Sunday day in it, so a normal period is RWF 12,000 and a period containing a Sunday is RWF 6,000. Each charge is due on the first day of its period.
+- Days after the end date are not charged. A period that is cut short by the end date is charged only for the days before it.
 - Payments go to the oldest unpaid charges first.
 - A suspended or inactive rider stops accruing new charges. Existing arrears stay.
 - Ending an assignment removes unpaid charges that start after the end date. Paid history is kept.
