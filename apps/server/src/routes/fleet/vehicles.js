@@ -6,7 +6,7 @@ const { wrap, ValidationError } = require('../../fleet/http');
 const v = require('../../fleet/validate');
 const { withTransaction, auditFleet } = require('../../fleet/db');
 const { generateObligations, riderBalance, openObligations } = require('../../fleet/obligations');
-const { todayKigali, DAILY_RATE } = require('../../fleet/rules');
+const { todayKigali, DAILY_RATE, billingPeriods } = require('../../fleet/rules');
 const { buildContractBody, contractHash, newPortalToken, hashToken } = require('../../fleet/contracts');
 
 // Standard charge: RWF 6,000 a day, not charged on Sundays (so RWF 12,000 per 2 days, less on a period with a Sunday).
@@ -209,6 +209,15 @@ router.post(
          WHERE o.assignment_id = ? AND o.period_start > ? AND pa.id IS NULL`,
         [current.id, endDate]
       );
+      // A pair cut short by the end date keeps only the days worked. Paid charges are not changed.
+      for (const p of billingPeriods(current.start_date, endDate, endDate, current.daily_rate)) {
+        await conn.query(
+          `UPDATE fleet_obligations o SET o.amount = ?
+           WHERE o.assignment_id = ? AND o.period_start = ?
+             AND NOT EXISTS (SELECT 1 FROM fleet_payment_allocations pa WHERE pa.obligation_id = o.id)`,
+          [p.amount, current.id, p.period_start]
+        );
+      }
       await auditFleet(conn, req.user, 'unassigned', 'fleet motorcycle', motoId, {
         registration_no: moto.registration_no, end_date: endDate, unpaid_charges_removed: del.affectedRows,
       });

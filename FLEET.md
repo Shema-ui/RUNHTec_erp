@@ -16,9 +16,10 @@ and the web app has not been compiled. Run the checklist below on a preview befo
 
 ## Business rules (confirm these with the business)
 
-- **RWF 6,000 per day, with no charge on Sundays.** The rate is set per assignment (default 6,000).
-- Charges are grouped in 2-day periods from the assignment's start date. Each period is charged 6,000 for each non-Sunday day in it, so a normal period is RWF 12,000 and a period containing a Sunday is RWF 6,000. Each charge is due on the first day of its period.
-- Days after the end date are not charged. A period that is cut short by the end date is charged only for the days before it.
+- **RWF 6,000 per day, Monday to Saturday. Sunday is free for the rider.** The rate is set per assignment (default 6,000).
+- Days are billed in fixed pairs: **Mon+Tue, Wed+Thu, Fri+Sat**. A full pair is RWF 12,000 and is due on its first day (Monday, Wednesday or Friday).
+- A pair cut short by the start or end of the hire is billed only for the days inside the hire. For example, a hire that starts on a Tuesday pays RWF 6,000 for that Tuesday.
+- Days after the end date are not charged. If a hire ends in the middle of a pair, unpaid charges for that pair are reduced to the days worked. Paid charges are not changed.
 - Payments go to the oldest unpaid charges first.
 - A suspended or inactive rider stops accruing new charges. Existing arrears stay.
 - Ending an assignment removes unpaid charges that start after the end date. Paid history is kept.

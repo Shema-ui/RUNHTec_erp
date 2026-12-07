@@ -1,4 +1,4 @@
-// Fleet business rules: charging weeks, payment allocation, dates and CSV safety.
+// Fleet business rules: billing pairs, daily rate, payment allocation, dates and CSV safety.
 // Run with: node --test test/fleet.rules.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -26,34 +26,68 @@ test('toCsv starts with a byte-order mark and uses CRLF line endings', () => {
   assert.ok(out.includes('a,1\r\nb,2\r\n'));
 });
 
-test('chargeablePeriods charges every 2 days from the start date, up to today', () => {
-  assert.deepEqual(rules.chargeablePeriods('2026-12-02', null, '2026-12-02'), ['2026-12-02']);
-  assert.deepEqual(rules.chargeablePeriods('2026-12-02', null, '2026-12-06'), ['2026-12-02', '2026-12-04', '2026-12-06']);
-  // A period that has not started yet is not charged.
-  assert.deepEqual(rules.chargeablePeriods('2026-12-02', null, '2026-12-03'), ['2026-12-02']);
+test('pairStart groups Mon-Tue, Wed-Thu and Fri-Sat, and gives Sunday no pair', () => {
+  assert.equal(rules.pairStart('2026-12-07'), '2026-12-07'); // Mon
+  assert.equal(rules.pairStart('2026-12-08'), '2026-12-07'); // Tue
+  assert.equal(rules.pairStart('2026-12-09'), '2026-12-09'); // Wed
+  assert.equal(rules.pairStart('2026-12-10'), '2026-12-09'); // Thu
+  assert.equal(rules.pairStart('2026-12-11'), '2026-12-11'); // Fri
+  assert.equal(rules.pairStart('2026-12-12'), '2026-12-11'); // Sat
+  assert.equal(rules.pairStart('2026-12-13'), null); // Sun
 });
 
-test('chargeablePeriods stops at the end date', () => {
-  assert.deepEqual(rules.chargeablePeriods('2026-12-02', '2026-12-05', '2026-12-30'), ['2026-12-02', '2026-12-04']);
-  // Ended before the first period: nothing is charged.
-  assert.deepEqual(rules.chargeablePeriods('2026-12-02', '2026-12-01', '2026-12-30'), []);
-});
-
-test('a 2-day period is RWF 12,000 at RWF 6,000 a day, with no charge on Sundays', () => {
+test('a full pair is RWF 12,000 at RWF 6,000 a day', () => {
   assert.equal(rules.DAILY_RATE, 6000);
-  assert.equal(rules.isSunday('2026-12-06'), true); // Sunday
-  assert.equal(rules.isSunday('2026-12-07'), false); // Monday
-  // Mon + Tue
-  assert.equal(rules.periodCharge('2026-12-07', 6000, null), 12000);
-  // Sun + Mon: the Sunday is free
-  assert.equal(rules.periodCharge('2026-12-06', 6000, null), 6000);
-  // Sat + Sun: the Sunday is free
-  assert.equal(rules.periodCharge('2026-12-05', 6000, null), 6000);
+  assert.deepEqual(rules.billingPeriods('2026-12-07', null, '2026-12-07', 6000), [
+    { period_start: '2026-12-07', due_date: '2026-12-07', amount: 12000 },
+  ]);
 });
 
-test('periodCharge does not charge days after the end date', () => {
-  assert.equal(rules.periodCharge('2026-12-07', 6000, '2026-12-07'), 6000);
-  assert.equal(rules.periodCharge('2026-12-07', 6000, '2026-12-06'), 0);
+test('Sunday is never charged', () => {
+  assert.equal(rules.isSunday('2026-12-06'), true);
+  // Starts on Sunday, so only the Monday-Tuesday pair is billed, due Monday.
+  assert.deepEqual(rules.billingPeriods('2026-12-06', null, '2026-12-08', 6000), [
+    { period_start: '2026-12-07', due_date: '2026-12-07', amount: 12000 },
+  ]);
+  // A Sunday on its own belongs to no pair.
+  assert.deepEqual(rules.billingPeriods('2026-12-13', null, '2026-12-13', 6000), []);
+});
+
+test('pairs are billed in full once they have started, and not repeated later', () => {
+  // Today is Mon 7 Dec: the Mon-Tue pair is billed now, even though Tuesday has not come.
+  const first = rules.billingPeriods('2026-12-07', null, '2026-12-07', 6000);
+  // Later, the same pair is still listed once with the same amount.
+  const later = rules.billingPeriods('2026-12-07', null, '2026-12-12', 6000);
+  assert.equal(first[0].amount, 12000);
+  assert.equal(later.filter((p) => p.period_start === '2026-12-07').length, 1);
+  assert.deepEqual(later.map((p) => p.period_start), ['2026-12-07', '2026-12-09', '2026-12-11']);
+});
+
+test('a hire that starts on a Tuesday bills only that Tuesday for its first pair', () => {
+  assert.deepEqual(rules.billingPeriods('2026-12-08', null, '2026-12-08', 6000), [
+    { period_start: '2026-12-07', due_date: '2026-12-08', amount: 6000 },
+  ]);
+});
+
+test('a hire that ends on a Monday bills only that Monday for its last pair', () => {
+  assert.deepEqual(rules.billingPeriods('2026-12-07', '2026-12-07', '2026-12-30', 6000), [
+    { period_start: '2026-12-07', due_date: '2026-12-07', amount: 6000 },
+  ]);
+  // Ended before the first day: nothing is billed.
+  assert.deepEqual(rules.billingPeriods('2026-12-07', '2026-12-06', '2026-12-30', 6000), []);
+});
+
+test('planAllocations applies money to the oldest charges first and never over-applies', () => {
+  const open = [
+    { id: 'o1', owed: 12000 },
+    { id: 'o2', owed: 12000 },
+  ];
+  const steps = rules.planAllocations(open, 18000);
+  assert.deepEqual(steps, [
+    { obligation_id: 'o1', amount: 12000 },
+    { obligation_id: 'o2', amount: 6000 },
+  ]);
+  assert.equal(steps.reduce((s, x) => s + x.amount, 0), 18000);
 });
 
 test('contract fingerprint changes when the text changes', () => {
@@ -64,18 +98,4 @@ test('contract fingerprint changes when the text changes', () => {
   const token = newPortalToken();
   assert.match(token, /^[a-f0-9]{64}$/);
   assert.notEqual(hashToken(token), token);
-});
-
-test('planAllocations applies money to the oldest charges first and never over-applies', () => {
-  const open = [
-    { id: 'o1', owed: 35000 },
-    { id: 'o2', owed: 35000 },
-  ];
-  const steps = rules.planAllocations(open, 50000);
-  assert.deepEqual(steps, [
-    { obligation_id: 'o1', amount: 35000 },
-    { obligation_id: 'o2', amount: 15000 },
-  ]);
-  const total = steps.reduce((s, x) => s + x.amount, 0);
-  assert.equal(total, 50000);
 });

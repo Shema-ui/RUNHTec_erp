@@ -40,29 +40,37 @@ function monthRange(ym) {
   return { start: `${ym}-01`, end: addDays(nextStart, -1) };
 }
 
-// Charging periods run every PERIOD_DAYS days from the start date (day 1 is the start date).
-// A period is charged on its first day, once that day has arrived. Charging stops at the end date.
-const PERIOD_DAYS = 2;
-function chargeablePeriods(startYmd, endYmd, todayYmd, days = PERIOD_DAYS) {
-  const periods = [];
-  for (let p = startYmd; p <= todayYmd && (!endYmd || p <= endYmd); p = addDays(p, days)) periods.push(p);
-  return periods;
-}
-
-// Standard rate: RWF 6,000 per day, charged on every day except Sunday (Sunday is free for the rider).
+// Standard rate: RWF 6,000 per day, charged Monday to Saturday. Sunday is free for the rider.
 const DAILY_RATE = 6000;
 const isSunday = (ymd) => new Date(`${ymd}T00:00:00Z`).getUTCDay() === 0;
 
-// Amount for one period: the daily rate for each non-Sunday day in the period. Days after the end date are not charged.
-// A 2-day period is 12,000, or 6,000 when one of its days is a Sunday.
-function periodCharge(startYmd, dailyRate, endYmd, days = PERIOD_DAYS) {
-  let total = 0;
-  for (let i = 0; i < days; i++) {
-    const day = addDays(startYmd, i);
-    if (endYmd && day > endYmd) break;
-    if (!isSunday(day)) total += dailyRate;
+// Billing pairs fixed by weekday: Mon+Tue, Wed+Thu, Fri+Sat. Sunday belongs to no pair.
+// Returns the first day of the pair that contains the given date, or null for a Sunday.
+function pairStart(ymd) {
+  const dow = parseYmd(ymd).getUTCDay(); // 0 = Sunday ... 6 = Saturday
+  if (dow === 0) return null;
+  if (dow <= 2) return addDays(ymd, 1 - dow); // Mon or Tue -> Monday
+  if (dow <= 4) return addDays(ymd, 3 - dow); // Wed or Thu -> Wednesday
+  return addDays(ymd, 5 - dow); // Fri or Sat -> Friday
+}
+
+// Every billing period a rider owes up to today, inside the assignment dates.
+// A pair is billed in full on its first day, even if its second day is still to come, so it is billed once.
+// A pair cut short by the start or end date is billed only for the days inside the assignment.
+// Returns [{ period_start, due_date, amount }]. due_date is the first charged day.
+function billingPeriods(startYmd, endYmd, todayYmd, dailyRate) {
+  const keys = new Set();
+  for (let d = startYmd; d <= todayYmd && (!endYmd || d <= endYmd); d = addDays(d, 1)) {
+    const key = pairStart(d);
+    if (key) keys.add(key);
   }
-  return total;
+  const out = [];
+  for (const key of keys) {
+    const days = [key, addDays(key, 1)].filter((day) => day >= startYmd && (!endYmd || day <= endYmd));
+    if (days.length === 0) continue;
+    out.push({ period_start: key, due_date: days[0], amount: days.length * dailyRate });
+  }
+  return out.sort((a, b) => (a.period_start < b.period_start ? -1 : a.period_start > b.period_start ? 1 : 0));
 }
 
 // open: [{ id, owed }], oldest first. available: money from one payment not yet applied.
@@ -102,11 +110,10 @@ module.exports = {
   addDays,
   mondayOf,
   monthRange,
-  chargeablePeriods,
-  PERIOD_DAYS,
   DAILY_RATE,
   isSunday,
-  periodCharge,
+  pairStart,
+  billingPeriods,
   planAllocations,
   csvCell,
   toCsv,

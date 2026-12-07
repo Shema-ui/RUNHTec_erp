@@ -30,9 +30,9 @@ router.get(
          HAVING owed > 0) x`,
       [today]
     );
-    // Charges that fall due today (each rider is charged every 2 days).
+    // Charges that fall due today (billed in Mon-Tue, Wed-Thu and Fri-Sat pairs).
     const [[dueToday]] = await pool.query(
-      'SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS n FROM fleet_obligations WHERE period_start = ?',
+      'SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS n FROM fleet_obligations WHERE due_date = ?',
       [today]
     );
     const [[docs]] = await pool.query(

@@ -1,6 +1,5 @@
 // Contract text, tamper-evidence hash, and private portal links for riders.
 const crypto = require('crypto');
-const { PERIOD_DAYS } = require('./rules');
 
 const sha256 = (text) => crypto.createHash('sha256').update(String(text), 'utf8').digest('hex');
 
@@ -16,7 +15,7 @@ function buildContractBody({ rider, motorcycle, startDate, dailyRate }) {
     `2. Rider: ${rider.full_name}, phone ${rider.phone}, national ID ${rider.national_id || 'on file'} ("the Rider").`,
     `3. Motorcycle: ${motorcycle.make} ${motorcycle.model}, registration ${motorcycle.registration_no}${motorcycle.chassis_no ? `, chassis ${motorcycle.chassis_no}` : ''}.`,
     `4. Start date: ${startDate}.`,
-    `5. Hire charge: ${rwf(dailyRate)} per day, with no charge on Sundays. Charges are made in ${PERIOD_DAYS}-day periods starting on the start date, and each period's charge is due on its first day. A period that includes a Sunday is charged for its other day only.`,
+    `5. Hire charge: ${rwf(dailyRate)} per day, Monday to Saturday. Sunday is not charged. Days are billed in pairs: Monday and Tuesday, Wednesday and Thursday, Friday and Saturday. Each pair is due on its first day. A pair cut short by the start or end of the hire is billed only for the days inside the hire.`,
     '6. Payments are made by MTN MoMo, Airtel Money, bank transfer, or cash. Each payment is applied to the oldest unpaid period first.',
     '7. The Rider must keep the motorcycle in good condition, use it lawfully, and report any accident or fault the same day.',
     '8. Maintenance and servicing are carried out by the Owner. Damage caused by the Rider\'s negligence is the Rider\'s responsibility [amount and procedure to be confirmed].',
