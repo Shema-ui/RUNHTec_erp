@@ -65,6 +65,8 @@ function RoleBadge({ role }) {
 
 export default function UsersPage() {
   const { user: me } = useAuth();
+  // Only the Super Admin sees the access switches (uploads and fleet).
+  const viewerSuper = me?.role === 'super_admin';
   const { toast } = useToast();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -223,7 +225,7 @@ export default function UsersPage() {
                         )}
                       </td>
                       <td className="px-5 py-3.5">
-                        {isSuper || u.role === 'admin' ? <span className="text-xs text-muted-foreground">Always</span> : (
+                        {u.role === 'super_admin' || u.role === 'admin' ? <span className="text-xs text-muted-foreground">Always</span> : !viewerSuper ? <span className="text-xs text-muted-foreground">—</span> : (
                           <button onClick={() => toggleUpload(u)} role="switch" aria-checked={Number(u.can_upload_documents) === 1} aria-label={`Document uploads for ${u.email}`}
                             className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${Number(u.can_upload_documents) === 1 ? 'bg-primary' : 'bg-slate-300'}`}>
                             <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${Number(u.can_upload_documents) === 1 ? 'translate-x-5' : 'translate-x-0.5'}`} />
@@ -231,7 +233,7 @@ export default function UsersPage() {
                         )}
                       </td>
                       <td className="px-5 py-3.5">
-                        {isSuper || u.role === 'admin' ? <span className="text-xs text-muted-foreground">Always</span> : (
+                        {u.role === 'super_admin' || u.role === 'admin' ? <span className="text-xs text-muted-foreground">Always</span> : !viewerSuper ? <span className="text-xs text-muted-foreground">—</span> : (
                           <button onClick={() => toggleFleet(u)} role="switch" aria-checked={Number(u.can_manage_fleet) === 1} aria-label={`Fleet access for ${u.email}`}
                             className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${Number(u.can_manage_fleet) === 1 ? 'bg-primary' : 'bg-slate-300'}`}>
                             <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${Number(u.can_manage_fleet) === 1 ? 'translate-x-5' : 'translate-x-0.5'}`} />
@@ -254,9 +256,11 @@ export default function UsersPage() {
                               <DropdownMenuItem asChild>
                                 <Link to={`/users/${u.id}/profile`}><UserRound className="mr-2 h-4 w-4" /> View profile &amp; documents</Link>
                               </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => toggleUpload(u)}>
-                                <Upload className="mr-2 h-4 w-4" /> {Number(u.can_upload_documents) === 1 ? 'Stop document uploads' : 'Allow document uploads'}
-                              </DropdownMenuItem>
+                              {viewerSuper && (
+                                <DropdownMenuItem onClick={() => toggleUpload(u)}>
+                                  <Upload className="mr-2 h-4 w-4" /> {Number(u.can_upload_documents) === 1 ? 'Stop document uploads' : 'Allow document uploads'}
+                                </DropdownMenuItem>
+                              )}
                               {Number(u.profile_completed) === 1 && (
                                 <DropdownMenuItem onClick={() => askProfileAgain(u)}>
                                   <RotateCcw className="mr-2 h-4 w-4" /> Ask to update profile

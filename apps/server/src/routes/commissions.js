@@ -6,7 +6,7 @@ const { notifyUsers } = require('../notify');
 const { COMMISSION_PERCENT } = require('../commissions');
 
 const router = express.Router();
-const FINANCE = ['super_admin', 'admin', 'accountant'];
+const FINANCE = ['super_admin', 'accountant'];
 
 // Staff: only their own commissions, without profit or cost figures.
 router.get('/me', requireAuth, async (req, res) => {

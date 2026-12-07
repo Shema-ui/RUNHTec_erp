@@ -12,6 +12,9 @@
 // super_admin = the one owner account. admin = full access to all work, but no
 // user management, activity log or company settings changes.
 const any = (user, roles) => Boolean(user) && (user.role === 'super_admin' || user.role === 'admin' || roles.includes(user.role));
+// Super Admin and the listed roles only. Admins are NOT included (used for finance and people records).
+const ONLY = (user, roles) => Boolean(user) && (user.role === 'super_admin' || roles.includes(user.role));
+const EMP_WRITE = (user) => ONLY(user, ['project_manager']);
 
 // A staff member who has not finished registration (profile, signed agreement, HR sign-off)
 // may see nothing from the data collections. Existing accounts are registered by default.
@@ -24,17 +27,17 @@ const PM_WRITE = (user) => any(user, ['project_manager']);
 const PM_TECH_WRITE = (user) => any(user, ['project_manager', 'technician', 'lead_technician']);
 const isLead = (user) => user?.role === 'lead_technician';
 const isTech = (user) => ['technician', 'lead_technician'].includes(user?.role);
-const FINANCE = (user) => any(user, ['accountant']);
+const FINANCE = (user) => ONLY(user, ['accountant']);
 const HR = (user) => any(user, ['hr']);
 const HR_PM = (user) => any(user, ['hr', 'project_manager']);
-const PEOPLE_READ = (user) => any(user, ['hr', 'project_manager', 'accountant']);
+const PEOPLE_READ = (user) => ONLY(user, ['hr', 'project_manager', 'accountant']);
 // Who may see buying prices, job costs and profit. Technicians and HR never do.
 const COST_VIEW = (user) => any(user, ['sales', 'accountant', 'project_manager']);
 const COST_WRITE = (user) => any(user, ['accountant', 'project_manager']);
 // Document uploads are a right the Super Admin grants per user (User Management).
 const CAN_UPLOAD = (user) => Boolean(user) && (['super_admin', 'admin'].includes(user.role) || Number(user.can_upload_documents) === 1);
 // Staff profiles: everyone sees and edits their own; Super Admin and HR see all.
-const PEOPLE_ADMIN = (user) => any(user, ['hr']);
+const PEOPLE_ADMIN = (user) => ONLY(user, ['hr']);
 const OWN_OR_ADMIN = (user, record) => PEOPLE_ADMIN(user) || (Boolean(user) && record?.user === user.id);
 
 const collections = {
@@ -173,7 +176,7 @@ const collections = {
     table: 'employees',
     fields: ['id', 'user', 'role', 'phone', 'skills', 'active', 'created', 'updated'],
     relations: { user: 'users' },
-    rules: { list: (u, r) => PEOPLE_READ(u) || (READY(u) && r?.user === u?.id), view: (u, r) => PEOPLE_READ(u) || (READY(u) && r?.user === u?.id), create: PM_WRITE, update: PM_WRITE, delete: PM_WRITE },
+    rules: { list: (u, r) => PEOPLE_READ(u) || (READY(u) && r?.user === u?.id), view: (u, r) => PEOPLE_READ(u) || (READY(u) && r?.user === u?.id), create: EMP_WRITE, update: EMP_WRITE, delete: EMP_WRITE },
   },
   documents: {
     table: 'documents',
@@ -315,7 +318,8 @@ const collections = {
     fields: ['id', 'code', 'company_name', 'company_tagline', 'company_address', 'company_phone', 'company_email', 'company_website', 'company_registration_number', 'logo', 'bank_name', 'account_name', 'account_number', 'branch_code', 'swift_code', 'currency', 'invoice_footer_text', 'default_terms_conditions', 'default_payment_instructions', 'quote_prefix', 'invoice_prefix', 'created', 'updated'],
     relations: {},
     fileFields: ['logo'],
-    rules: { list: (u) => Boolean(u), view: (u) => Boolean(u), create: (u) => u?.role === 'super_admin', update: (u) => u?.role === 'super_admin', delete: () => false },
+    // Other businesses' details are visible to the Super Admin only, for now.
+    rules: { list: (u) => u?.role === 'super_admin', view: (u) => u?.role === 'super_admin', create: (u) => u?.role === 'super_admin', update: (u) => u?.role === 'super_admin', delete: () => false },
   },
   activity_logs: {
     table: 'activity_logs',

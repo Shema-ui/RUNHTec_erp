@@ -18,7 +18,8 @@ const MOTO_SETTABLE = ['available', 'maintenance', 'inactive'];
 const RIDER_STATUS = ['active', 'suspended', 'inactive'];
 const PHONE = /^\+?[0-9 ()-]{7,30}$/;
 const maskId = (id) => (id ? `•••• ${String(id).slice(-4)}` : null);
-const canSeeFullId = (user) => ['super_admin', 'admin'].includes(user?.role);
+// Full national IDs are for the Super Admin only.
+const canSeeFullId = (user) => user?.role === 'super_admin';
 
 function cleanMotorcycle(src) {
   return {
