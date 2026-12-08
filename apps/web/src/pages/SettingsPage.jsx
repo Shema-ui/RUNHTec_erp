@@ -10,6 +10,7 @@ import pb from '@/lib/pocketbaseClient';
 import PortalLayout from '@/layouts/PortalLayout';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/hooks/use-toast';
+import { QUOTE_NEXT_STEPS } from '@/components/erp/InvoicePrintSheet';
 
 const inputCls = 'h-10 w-full rounded-lg border border-border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary/30 transition-colors';
 const textareaCls = 'w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30 resize-none';
@@ -203,6 +204,7 @@ export default function SettingsPage() {
     show_signature: true,
     show_stamp: true,
     invoice_footer_text: 'Thank you for your business.',
+    quote_next_steps: QUOTE_NEXT_STEPS,
     default_terms_conditions: DEFAULT_TERMS,
     default_payment_instructions: DEFAULT_PAYMENT_INSTRUCTIONS,
     default_contingency: 10,
@@ -241,6 +243,7 @@ export default function SettingsPage() {
             show_signature: rec.show_signature !== false,
             show_stamp: rec.show_stamp !== false,
             invoice_footer_text: rec.invoice_footer_text || 'Thank you for your business.',
+            quote_next_steps: rec.quote_next_steps || QUOTE_NEXT_STEPS,
             default_terms_conditions: rec.default_terms_conditions || DEFAULT_TERMS,
             default_payment_instructions: rec.default_payment_instructions || DEFAULT_PAYMENT_INSTRUCTIONS,
             default_contingency: rec.default_contingency ?? 10,
@@ -643,6 +646,15 @@ export default function SettingsPage() {
                 placeholder="Thank you for your business."
                 value={form.invoice_footer_text}
                 onChange={e => isSuperAdmin && setField('invoice_footer_text', e.target.value)}
+                readOnly={!isSuperAdmin}
+              />
+            </Field>
+            <Field label="Quotations: “What happens next” (replaces bank details)">
+              <textarea
+                className={`${inputCls} ${!isSuperAdmin ? 'opacity-70 cursor-not-allowed' : ''}`}
+                rows={6}
+                value={form.quote_next_steps}
+                onChange={e => isSuperAdmin && setField('quote_next_steps', e.target.value)}
                 readOnly={!isSuperAdmin}
               />
             </Field>

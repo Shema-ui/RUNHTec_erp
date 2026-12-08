@@ -9,6 +9,12 @@ const RULE = '#d1d5db';
 const TINT = '#f3f4f6';
 const ACCENT = '#881946';
 
+// Shown on quotations in place of bank details. Editable in Settings.
+export const QUOTE_NEXT_STEPS = `1. Review this quotation. If anything needs to change, we will gladly adjust it.
+2. Approve it in the My RUNHTec app (if we sent it to your app), or reply to our email or call us.
+3. Once approved, we will send your invoice with the payment details.
+4. Please use the invoice number as your payment reference.`;
+
 const label = { fontSize: '10px', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: MUTED, marginBottom: '6px' };
 
 export default function InvoicePrintSheet({ kind = 'invoice', inv, cfg, items, currency, companyName, logoSrc, signatureSrc, stampSrc, paidSoFar = 0, balance = 0, fmt }) {
@@ -104,7 +110,7 @@ export default function InvoicePrintSheet({ kind = 'invoice', inv, cfg, items, c
         <div style={{ flex: 1 }}>
           {inv.notes && (<><div style={label}>Notes</div><div style={{ whiteSpace: 'pre-line', marginBottom: '16px' }}>{inv.notes}</div></>)}
           {!isQuote && inv.payment_instructions && (<><div style={label}>Payment instructions</div><div style={{ whiteSpace: 'pre-line', marginBottom: '16px' }}>{inv.payment_instructions}</div></>)}
-          {bank.length > 0 && (
+          {!isQuote && bank.length > 0 && (
             <>
               <div style={label}>Payment details</div>
               {bank.map(([k, v]) => (<div key={k}><span style={{ color: MUTED }}>{k}: </span>{v}</div>))}
@@ -112,6 +118,13 @@ export default function InvoicePrintSheet({ kind = 'invoice', inv, cfg, items, c
           )}
         </div>
       </div>
+      {isQuote && (
+        <div style={{ background: TINT, borderLeft: `3px solid ${ACCENT}`, borderRadius: '4px', padding: '12px 16px', pageBreakInside: 'avoid' }}>
+          <div style={{ ...label, color: ACCENT }}>What happens next</div>
+          <div style={{ whiteSpace: 'pre-line' }}>{String(cfg.quote_next_steps || '').trim() || (inv.business === 'orvio' ? QUOTE_NEXT_STEPS.replace('My RUNHTec app', 'client app') : QUOTE_NEXT_STEPS)}</div>
+          <div style={{ marginTop: '6px', color: MUTED }}>Thank you for considering {companyName}.</div>
+        </div>
+      )}
       {inv.terms_conditions && (
         <div style={{ marginTop: '14px' }}>
           <div style={label}>Terms</div>

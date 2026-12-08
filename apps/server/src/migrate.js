@@ -277,6 +277,7 @@ async function runMigrations() {
     }
     for (const c of ['quote_email_subject', 'invoice_email_subject']) await ensureColumn(conn, 'company_settings', c, "VARCHAR(200) DEFAULT ''");
     for (const c of ['quote_email_body', 'invoice_email_body']) await ensureColumn(conn, 'company_settings', c, 'TEXT NULL');
+    await ensureColumn(conn, 'company_settings', 'quote_next_steps', 'TEXT NULL');
     // Orvio: a business under RUNHTec's books. Each quote, invoice, payment and cost is tagged with its business,
     // and Orvio's own profile (name, logo, bank, footer) lives in business_profiles.
     for (const t of ['quotations', 'invoices', 'payments', 'project_costs']) await ensureColumn(conn, t, 'business', "VARCHAR(20) NOT NULL DEFAULT 'runhtec'");
