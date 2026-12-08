@@ -28,8 +28,8 @@ function visible(collection, r, user, ctx) {
   switch (collection) {
     case 'projects': return r.client === c && r.status !== 'cancelled';
     case 'project_photos': return Number(r.shared) === 1 && ctx.projectIds.has(r.project);
-    case 'quotations': return r.client === c && r.status !== 'draft';
-    case 'invoices': return r.client === c && !['draft', 'cancelled'].includes(r.status);
+    case 'quotations': return r.client === c && r.status !== 'draft' && Boolean(r.shared_at) && !r.source_invoice;
+    case 'invoices': return r.client === c && Boolean(r.shared_at) && !['draft', 'cancelled'].includes(r.status);
     case 'payments': return r.client === c && r.status === 'completed';
     case 'documents': return Number(r.share_with_client) === 1 && (r.client === c || ctx.projectIds.has(r.project));
     case 'client_messages': return r.client === c;

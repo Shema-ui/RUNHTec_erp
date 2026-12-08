@@ -267,6 +267,14 @@ async function runMigrations() {
       await ensureColumn(conn, t, 'emailed_at', 'DATETIME NULL');
       await ensureColumn(conn, t, 'emailed_to', "VARCHAR(500) DEFAULT ''");
     }
+    // "Send to app": a client sees a quotation/invoice only once it has been shared.
+    // The first time, documents they can already see are marked as shared.
+    for (const [t, where] of [['quotations', "status <> 'draft' AND (source_invoice IS NULL OR source_invoice = '')"], ['invoices', "status NOT IN ('draft', 'cancelled')"]]) {
+      const [has] = await conn.query("SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'shared_at'", [t]);
+      if (has[0].n) continue;
+      await ensureColumn(conn, t, 'shared_at', 'DATETIME NULL');
+      await conn.query(`UPDATE ${t} SET shared_at = UTC_TIMESTAMP() WHERE ${where}`);
+    }
     for (const c of ['quote_email_subject', 'invoice_email_subject']) await ensureColumn(conn, 'company_settings', c, "VARCHAR(200) DEFAULT ''");
     for (const c of ['quote_email_body', 'invoice_email_body']) await ensureColumn(conn, 'company_settings', c, 'TEXT NULL');
     // Orvio: a business under RUNHTec's books. Each quote, invoice, payment and cost is tagged with its business,

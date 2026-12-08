@@ -13,6 +13,7 @@ const { emailEnabled, sendEmail } = require('../mailer');
 const { writeAuditEntry } = require('../audit');
 const { createLimiter } = require('../rateLimit');
 const { genId } = require('../idGen');
+const { notifyClient } = require('../notify');
 
 const router = express.Router();
 const sendLimit = createLimiter({ windowMs: 60 * 60 * 1000, max: 40 });
@@ -185,6 +186,26 @@ router.post('/send', requireAuth, async (req, res) => {
     await writeAuditEntry({ actor: req.user, action: 'Updated', collectionName: t.collection, record: { ...doc, status: newStatus }, changes: `${b.auto ? 'Automatically emailed' : 'Emailed'} ${type} ${number} to ${sentTo}` }).catch(() => {});
     const [rows] = await pool.query(`SELECT * FROM \`${def.table}\` WHERE id = ?`, [doc.id]);
     res.json({ ok: true, to: sentTo, status: newStatus, emailed_at: rows[0]?.emailed_at });
+  } catch (err) { res.status(400).json({ message: err.message }); }
+});
+
+// POST /api/doc-email/share {type, id} — show the document in the client's app. No email is sent.
+router.post('/share', requireAuth, async (req, res) => {
+  const type = String(req.body?.type || '');
+  try {
+    const r = await loadDoc(type, req.body?.id, req.user);
+    if (r.error) return res.status(r.error[0]).json({ message: r.error[1] });
+    const { doc, t, def } = r;
+    if (!doc.client) return res.status(400).json({ message: 'Choose a client on this document first.' });
+    if (doc.source_invoice) return res.status(400).json({ message: 'This is a copy of an invoice. Send the invoice instead.' });
+    if (doc.status === 'cancelled') return res.status(400).json({ message: 'A cancelled invoice cannot be sent.' });
+    const newStatus = doc.status === 'draft' ? 'sent' : doc.status;
+    const number = doc[t.number] || type;
+    await pool.query(`UPDATE \`${def.table}\` SET shared_at = UTC_TIMESTAMP(), status = ? WHERE id = ?`, [newStatus, doc.id]);
+    await notifyClient(doc.client, type, `New ${type} ${number} is available in your app.`, '/portal', { noEmail: true });
+    await writeAuditEntry({ actor: req.user, action: 'Updated', collectionName: t.collection, record: { ...doc, status: newStatus }, changes: `Sent ${type} ${number} to the client app` }).catch(() => {});
+    const [users] = await pool.query("SELECT COUNT(*) AS n FROM users WHERE role = 'client' AND status = 'active' AND client = ?", [doc.client]);
+    res.json({ ok: true, status: newStatus, hasAppUser: Number(users[0]?.n || 0) > 0 });
   } catch (err) { res.status(400).json({ message: err.message }); }
 });
 

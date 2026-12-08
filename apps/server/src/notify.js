@@ -67,18 +67,18 @@ async function notifyUsers(userIds, type, message, link = '', opts = {}) {
     const [users] = await pool.query(`SELECT id, name, email FROM users WHERE id IN (${ids.map(() => '?').join(', ')})`, ids);
     for (const id of ids) await insertNotification(id, type, message, link);
     push(ids, message, link);
-    emailUsers(users, message, link, opts);
+    if (!opts.noEmail) emailUsers(users, message, link, opts);
   } catch (err) {
     console.error('notify failed:', err.message);
   }
 }
 
 // Everyone with a portal login for a client.
-async function notifyClient(clientId, type, message, link = '') {
+async function notifyClient(clientId, type, message, link = '', opts = {}) {
   if (!clientId) return;
   try {
     const [rows] = await pool.query("SELECT id FROM users WHERE role = 'client' AND status = 'active' AND client = ?", [clientId]);
-    await notifyUsers(rows.map((r) => r.id), type, message, link);
+    await notifyUsers(rows.map((r) => r.id), type, message, link, opts);
   } catch (err) { console.error('notify failed:', err.message); }
 }
 

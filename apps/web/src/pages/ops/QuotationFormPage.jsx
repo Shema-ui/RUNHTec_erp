@@ -197,7 +197,7 @@ export default function QuotationFormPage() {
     const payload = {
       ...form,
       bill_to_company: form.bill_to_company || (!form.client ? clientSearch.trim() : ''),
-      status: status || form.status,
+      status: status === 'sent' ? form.status : status || form.status,
       items,
       subtotal,
       tax_amount: taxAmount,
@@ -212,7 +212,7 @@ export default function QuotationFormPage() {
         saved = await pb.collection('quotations').create(payload);
       }
       toast({ title: isEdit ? 'Quotation updated' : 'Quotation created', description: saved.number });
-      navigate(`/quotations/${saved.id}/view${status === 'sent' && form.status !== 'sent' ? '?send=1' : ''}`);
+      navigate(`/quotations/${saved.id}/view${status === 'sent' ? '?send=1' : ''}`);
     } catch (e) {
       toast({ title: 'Error saving quotation', description: e.message, variant: 'destructive' });
     } finally {

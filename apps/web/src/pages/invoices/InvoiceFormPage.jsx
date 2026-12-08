@@ -254,7 +254,7 @@ export default function InvoiceFormPage() {
     const payload = {
       ...form,
       bill_to_company: form.bill_to_company || (!form.client ? clientSearch.trim() : ''),
-      status: status || form.status,
+      status: status === 'sent' ? form.status : status || form.status,
       items,
       subtotal,
       tax_amount: taxAmount,
@@ -272,7 +272,7 @@ export default function InvoiceFormPage() {
         saved = await pb.collection('invoices').create(payload);
       }
       toast({ title: isEdit ? 'Invoice updated' : 'Invoice created', description: saved.invoice_number });
-      navigate(`/invoices/${saved.id}/view${status === 'sent' && form.status !== 'sent' ? '?send=1' : ''}`);
+      navigate(`/invoices/${saved.id}/view${status === 'sent' ? '?send=1' : ''}`);
     } catch (e) {
       toast({ title: 'Error saving invoice', description: e.message, variant: 'destructive' });
     } finally {

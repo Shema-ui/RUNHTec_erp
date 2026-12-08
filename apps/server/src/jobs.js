@@ -86,7 +86,7 @@ async function sendClientReminders() {
       await pool.query('UPDATE equipment SET last_reminded = ? WHERE id = ?', [due, e.id]);
     }
     const [inv] = await pool.query(
-      "SELECT id, client, invoice_number, total, currency, due_date FROM invoices WHERE status = 'sent' AND client IS NOT NULL AND due_reminded = 0 AND due_date LIKE '____-__-__' AND due_date >= ? AND due_date <= ?",
+      "SELECT id, client, invoice_number, total, currency, due_date FROM invoices WHERE status = 'sent' AND shared_at IS NOT NULL AND client IS NOT NULL AND due_reminded = 0 AND due_date LIKE '____-__-__' AND due_date >= ? AND due_date <= ?",
       [today, in3]);
     for (const i of inv) {
       const amount = `${i.currency || 'RWF'} ${Number(i.total || 0).toLocaleString('en-US')}`;

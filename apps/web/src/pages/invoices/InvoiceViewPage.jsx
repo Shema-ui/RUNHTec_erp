@@ -10,7 +10,7 @@ import { deleteInvoicePayments } from '@/lib/cleanup';
 import { formatMoney, CURRENCIES, DEFAULT_CURRENCY, DEFAULT_TAX_RATE } from '@/lib/money';
 import { toBase64Image, savePdf, pdfBase64 } from '@/lib/pdfExport';
 import InvoicePrintSheet from '@/components/erp/InvoicePrintSheet';
-import { SendDocChooser, EmailedNote, autoEmail, autoEmailToast } from '@/components/erp/EmailDoc';
+import { SendDocChooser, EmailedNote } from '@/components/erp/EmailDoc';
 import { useToast } from '@/hooks/use-toast';
 
 // Fallback logo used only when no logo has been uploaded in Settings.
@@ -62,7 +62,6 @@ export default function InvoiceViewPage() {
   const { toast } = useToast();
   const canEmail = ['super_admin', 'admin', 'accountant'].includes(user?.role);
   const [params, setParams] = useSearchParams();
-  const autoTried = useRef(false);
   const [paidSoFar, setPaidSoFar] = useState(0);
   // Payments received on this invoice, so the bar shows how much is still owed.
   // Each request has its own key so the SDK never cancels it, and a cancelled
@@ -158,30 +157,19 @@ export default function InvoiceViewPage() {
   };
   const reloadInvoice = () => pb.collection('invoices').getOne(id).then(setInvoice).catch(() => {});
 
-  // Marked Sent → emailed to the client automatically when they have an email.
-  const sendAutomatically = async () => {
-    try {
-      const res = await autoEmail({ type: 'invoice', id, makePdf });
-      autoEmailToast(toast, res, 'Invoice');
-      if (res.sent) reloadInvoice();
-    } catch (e) { toast({ title: 'Invoice not emailed', description: e.message, variant: 'destructive' }); }
-  };
-
   const handleStatusChange = async (status) => {
     try {
-      const before = invoice?.status;
       const updated = await pb.collection('invoices').update(id, { status });
       setInvoice(updated);
-      if (status === 'sent' && before !== 'sent' && canEmail) sendAutomatically();
     } catch (e) { alert(e.message); }
   };
 
-  // Arrived from "Save & send" on the form.
+  // Arrived from "Save & send" on the form: ask how to send it. Nothing goes by itself.
+  const [askSend, setAskSend] = useState(false);
   useEffect(() => {
-    if (loading || !invoice || autoTried.current || params.get('send') !== '1') return;
-    autoTried.current = true;
+    if (loading || !invoice || params.get('send') !== '1') return;
     setParams((p) => { p.delete('send'); return p; }, { replace: true });
-    if (canEmail && invoice.status === 'sent') setTimeout(sendAutomatically, 900);
+    setAskSend(true);
   }, [loading, invoice]);
 
   if (loading) {
@@ -243,7 +231,7 @@ export default function InvoiceViewPage() {
           </select>)}
           <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
             {!isClientView && (<>
-            {canEmail && <SendDocChooser type="invoice" id={id} number={inv.invoice_number} makePdf={makePdf} onSent={reloadInvoice} startWithChooser={sendBalance} />}
+            {canEmail && <SendDocChooser type="invoice" id={id} number={inv.invoice_number} makePdf={makePdf} onSent={reloadInvoice} startWithChooser={sendBalance || askSend} />}
             <Link
               to={`/invoices/${id}/edit`}
               className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium hover:bg-slate-50"

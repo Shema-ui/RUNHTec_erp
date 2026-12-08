@@ -290,9 +290,9 @@ router.post('/quotes/:id/respond', requireAuth, clientOnly, async (req, res) => 
   if (!decision) return res.status(400).json({ message: 'Choose accept or decline.' });
   if (decision === 'accept' && name.length < 2) return res.status(400).json({ message: 'Type your full name to accept.' });
   try {
-    const [rows] = await pool.query("SELECT id, number, client, status, valid_until, total, currency, source_invoice FROM quotations WHERE id = ? AND client = ?", [req.params.id, req.user.client]);
+    const [rows] = await pool.query("SELECT id, number, client, status, valid_until, total, currency, source_invoice, shared_at FROM quotations WHERE id = ? AND client = ?", [req.params.id, req.user.client]);
     const q = rows[0];
-    if (!q || q.source_invoice) return res.status(404).json({ message: 'Quotation not found.' });
+    if (!q || q.source_invoice || !q.shared_at) return res.status(404).json({ message: 'Quotation not found.' });
     if (q.status !== 'sent') return res.status(409).json({ message: q.status === 'accepted' ? 'This quotation is already accepted.' : 'This quotation can no longer be answered in the app. Please contact us.' });
     const today = new Date().toISOString().slice(0, 10);
     const until = String(q.valid_until || '').slice(0, 10);

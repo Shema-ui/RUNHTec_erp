@@ -529,7 +529,6 @@ router.post('/:name/records', collectionMiddleware, requireAuth, upload.any(), a
     if (req.collectionName === 'quotations' && rows[0].status === 'accepted') await activateLead(rows[0].client);
     if (req.collectionName === 'project_photos' && Number(rows[0].shared)) await alertClientPhotos(rows[0]);
     if (req.collectionName === 'client_messages') await notifyClient(rows[0].client, 'message', `New message from ${rows[0].sender_name}: ${String(rows[0].body).slice(0, 120)}`, '/portal/messages');
-    if (req.collectionName === 'invoices' && rows[0].status === 'sent') await notifyClient(rows[0].client, 'invoice', `New invoice ${rows[0].invoice_number} is available in your portal.`, '/portal');
     if (req.collectionName === 'project_assignments') await putContractorOnSite(rows[0], req.user);
     const record = deserializeRow(rows[0]);
     await writeAuditEntry({ actor: req.user, action: 'Created', collectionName: req.collectionName, record });
@@ -670,7 +669,6 @@ router.patch('/:name/records/:id', collectionMiddleware, requireAuth, upload.any
     }
     if (req.collectionName === 'quotations' && before.status !== 'accepted' && rows[0].status === 'accepted') await activateLead(rows[0].client);
     if (req.collectionName === 'rfqs') await tellClientAboutRequest(before, rows[0]).catch(() => {});
-    if (req.collectionName === 'invoices' && before.status !== 'sent' && rows[0].status === 'sent') await notifyClient(rows[0].client, 'invoice', `New invoice ${rows[0].invoice_number} is available in your portal.`, '/portal');
     if (req.collectionName === 'project_photos' && !Number(before.shared) && Number(rows[0].shared)) await alertClientPhotos(rows[0]);
     if (req.collectionName === 'project_assignments') await putContractorOnSite(rows[0], req.user);
     const after = deserializeRow(rows[0]);

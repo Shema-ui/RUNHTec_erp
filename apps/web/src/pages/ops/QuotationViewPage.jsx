@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { formatMoney, CURRENCIES, DEFAULT_CURRENCY, DEFAULT_TAX_RATE } from '@/lib/money';
 import { toBase64Image, savePdf, pdfBase64 } from '@/lib/pdfExport';
 import InvoicePrintSheet from '@/components/erp/InvoicePrintSheet';
-import { SendDocChooser, EmailedNote, autoEmail, autoEmailToast } from '@/components/erp/EmailDoc';
+import { SendDocChooser, EmailedNote } from '@/components/erp/EmailDoc';
 import { QuoteAnswerDialog, answerable } from '@/components/portal/QuoteAnswer';
 import { useLang } from '@/lib/i18n';
 
@@ -63,7 +63,6 @@ export default function QuotationViewPage() {
   const canProject = ['super_admin', 'admin', 'project_manager', 'sales'].includes(user?.role);
   const canEmail = ['super_admin', 'admin', 'sales'].includes(user?.role);
   const [params, setParams] = useSearchParams();
-  const autoTried = React.useRef(false);
 
   useEffect(() => {
     pb.collection('projects').getList(1, 1, { filter: `quotation = '${id}'` })
@@ -125,30 +124,19 @@ export default function QuotationViewPage() {
   };
   const reloadQuote = () => pb.collection('quotations').getOne(id).then(setQuote).catch(() => {});
 
-  // Marked Sent → emailed to the client automatically when they have an email.
-  const sendAutomatically = async () => {
-    try {
-      const res = await autoEmail({ type: 'quotation', id, makePdf });
-      autoEmailToast(toast, res, 'Quotation');
-      if (res.sent) reloadQuote();
-    } catch (e) { toast({ title: 'Quotation not emailed', description: e.message, variant: 'destructive' }); }
-  };
-
   const handleStatusChange = async (status) => {
     try {
-      const before = quote?.status;
       const updated = await pb.collection('quotations').update(id, { status });
       setQuote(updated);
-      if (status === 'sent' && before !== 'sent' && canEmail && !updated.source_invoice) sendAutomatically();
     } catch (e) { alert(e.message); }
   };
 
-  // Arrived from "Save & send" on the form.
+  // Arrived from "Save & send" on the form: ask how to send it. Nothing goes by itself.
+  const [askSend, setAskSend] = useState(false);
   useEffect(() => {
-    if (loading || !quote || autoTried.current || params.get('send') !== '1') return;
-    autoTried.current = true;
+    if (loading || !quote || params.get('send') !== '1') return;
     setParams((p) => { p.delete('send'); return p; }, { replace: true });
-    if (canEmail && quote.status === 'sent' && !quote.source_invoice) setTimeout(sendAutomatically, 600);
+    setAskSend(true);
   }, [loading, quote]);
 
   const convertToProject = async () => {
@@ -271,7 +259,7 @@ export default function QuotationViewPage() {
                 Convert to project
               </button>
             )}
-            {canEmail && !q.source_invoice && <SendDocChooser type="quotation" id={id} number={q.number} makePdf={makePdf} onSent={reloadQuote} />}
+            {canEmail && !q.source_invoice && <SendDocChooser startWithChooser={askSend} type="quotation" id={id} number={q.number} makePdf={makePdf} onSent={reloadQuote} />}
             <Link
               to={`/quotations/${id}/edit`}
               className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium hover:bg-slate-50"
