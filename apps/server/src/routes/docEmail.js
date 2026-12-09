@@ -176,7 +176,7 @@ router.post('/send', requireAuth, async (req, res) => {
     const number = doc[t.number] || type;
     sendLimit.hit(req.user.id);
     const ok = await sendEmail({
-      to, cc, subject, text: body, html: toHtml(body),
+      copyInbox: true, to, cc, subject, text: body, html: toHtml(body),
       attachments: [{ name: `${String(number).replace(/[^A-Za-z0-9._-]/g, '_')}.pdf`, content: pdf.replace(/\s/g, '') }],
     });
     if (!ok) return res.status(502).json({ message: 'The email service refused the message. Check Settings → Email, or the Render logs ("email failed").' });

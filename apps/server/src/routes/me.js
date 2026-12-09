@@ -64,7 +64,7 @@ router.post('/test-email', requireAuth, async (req, res) => {
   if (req.user.role !== 'super_admin') return res.status(403).json({ message: 'Not allowed.' });
   const { emailEnabled, sendEmail } = require('../mailer');
   if (!emailEnabled()) return res.status(400).json({ message: 'Email is not set up yet. Add BREVO_API_KEY and MAIL_FROM on Render (Environment), then try again.' });
-  const ok = await sendEmail({ to: req.user.email, subject: 'RUNHTec ERP: test email', text: `Hello,\n\nThis is a test from the RUNHTec ERP. Email is working, so password-reset links will reach your staff.\n\nRUNHTec Contractors` , noCopy: true });
+  const ok = await sendEmail({ to: req.user.email, subject: 'RUNHTec ERP: test email', text: `Hello,\n\nThis is a test from the RUNHTec ERP. Email is working, so password-reset links will reach your staff.\n\nRUNHTec Contractors` });
   if (!ok) return res.status(502).json({ message: 'The email service refused the message. Check the Render logs (search "email failed") — usually MAIL_FROM is not verified in Brevo.' });
   res.json({ ok: true, to: req.user.email });
 });

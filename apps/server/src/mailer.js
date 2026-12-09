@@ -33,14 +33,13 @@ function emailEnabled() {
 
 // to / cc: one address or a list. attachments: [{ name, content (base64) }].
 // replyTo: where replies go (defaults to MAIL_FROM).
-// noCopy: true for private emails (password resets, tests) that must not be copied.
-async function sendEmail({ to, cc, subject, text, html, attachments, replyTo, noCopy }) {
+// copyInbox: true (quotation and invoice emails only) blind-copies the company inbox and sends replies there.
+async function sendEmail({ to, cc, subject, text, html, attachments, replyTo, copyInbox }) {
   const list = (v) => (Array.isArray(v) ? v : v ? [v] : []).map((x) => String(x).trim()).filter(Boolean);
   const toList = list(to); const ccList = list(cc);
-  const inbox = noCopy ? '' : await companyInbox();
-  const lower = (a) => a.map((x) => x.toLowerCase());
-  if (inbox && !lower(toList).includes(inbox.toLowerCase()) && !lower(ccList).includes(inbox.toLowerCase())) ccList.push(inbox);
-  if (inbox && !replyTo) replyTo = inbox;
+  let inbox = copyInbox ? await companyInbox() : '';
+  if (inbox && [...toList, ...ccList].some((x) => x.toLowerCase() === inbox.toLowerCase())) inbox = '';
+  if (copyInbox && !replyTo) replyTo = (await companyInbox()) || undefined;
   if (!emailEnabled() || !toList.length) return false;
   const files = (attachments || []).filter((a) => a && a.name && a.content);
   const htmlBody = html || `<pre style="font-family:inherit">${String(text).replace(/</g, '&lt;')}</pre>`;
@@ -54,6 +53,7 @@ async function sendEmail({ to, cc, subject, text, html, attachments, replyTo, no
           sender: { email: FROM(), name: FROM_NAME() },
           to: toList.map((email) => ({ email })),
           ...(ccList.length ? { cc: ccList.map((email) => ({ email })) } : {}),
+          ...(inbox ? { bcc: [{ email: inbox }] } : {}),
           replyTo: { email: replyTo || FROM() },
           subject, textContent: text, htmlContent: htmlBody,
           ...(files.length ? { attachment: files.map((a) => ({ name: a.name, content: a.content })) } : {}),
@@ -64,7 +64,7 @@ async function sendEmail({ to, cc, subject, text, html, attachments, replyTo, no
         method: 'POST',
         headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json' },
         body: JSON.stringify({
-          from: `${FROM_NAME()} <${FROM()}>`, to: toList, ...(ccList.length ? { cc: ccList } : {}),
+          from: `${FROM_NAME()} <${FROM()}>`, to: toList, ...(ccList.length ? { cc: ccList } : {}), ...(inbox ? { bcc: [inbox] } : {}),
           reply_to: replyTo || FROM(), subject, text, html: htmlBody,
           ...(files.length ? { attachments: files.map((a) => ({ filename: a.name, content: a.content })) } : {}),
         }),

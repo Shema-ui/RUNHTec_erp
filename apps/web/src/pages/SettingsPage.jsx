@@ -78,7 +78,7 @@ function EmailCard() {
         <div className="space-y-2">
           <h4 className="text-sm font-semibold">Company inbox (sales)</h4>
           <input type="email" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" placeholder="sales@yourcompany.com" value={tpl.company_inbox || ''} onChange={(e) => setTpl((p) => ({ ...p, company_inbox: e.target.value.trim() }))} aria-label="Company inbox" />
-          <p className="text-xs text-muted-foreground">Gets a CC of every email the system sends, and receives the clients’ replies. Clients can see this address. Password-reset and test emails are never copied. Leave empty to switch off. Saved with the button below.</p>
+          <p className="text-xs text-muted-foreground">Gets a hidden copy (BCC) of every quotation and invoice emailed to a client, and receives the clients’ replies to them. Clients do not see it as a recipient, but replies will go to this address. Other system emails are not copied. Leave empty to switch off. Saved with the button below.</p>
         </div>
         <p className="rounded-lg bg-secondary px-3 py-2 text-xs text-muted-foreground">
           Every email starts with <b>“Dear RUNHTec Customer,”</b> (added automatically if removed). Words in curly brackets are filled in for each document:
