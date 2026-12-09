@@ -303,7 +303,7 @@ const collections = {
   },
   company_settings: {
     table: 'company_settings',
-    fields: ['id', 'quote_next_steps', 'bank_name', 'account_name', 'account_number', 'branch_code', 'swift_code', 'currency', 'company_address', 'company_phone', 'company_email', 'company_website', 'company_name', 'company_tagline', 'company_registration_number', 'logo', 'signature', 'stamp', 'signature_name', 'signature_position', 'show_signature', 'show_stamp', 'invoice_footer_text', 'default_terms_conditions', 'default_payment_instructions', 'labour_rates', 'default_contingency', 'whatsapp_number', 'vendor_markup', 'exchange_rates', 'solar_kit', 'quote_email_subject', 'quote_email_body', 'invoice_email_subject', 'invoice_email_body', 'created', 'updated'],
+    fields: ['id', 'quote_next_steps', 'company_inbox', 'bank_name', 'account_name', 'account_number', 'branch_code', 'swift_code', 'currency', 'company_address', 'company_phone', 'company_email', 'company_website', 'company_name', 'company_tagline', 'company_registration_number', 'logo', 'signature', 'stamp', 'signature_name', 'signature_position', 'show_signature', 'show_stamp', 'invoice_footer_text', 'default_terms_conditions', 'default_payment_instructions', 'labour_rates', 'default_contingency', 'whatsapp_number', 'vendor_markup', 'exchange_rates', 'solar_kit', 'quote_email_subject', 'quote_email_body', 'invoice_email_subject', 'invoice_email_body', 'created', 'updated'],
     relations: {},
     fileFields: ['logo', 'signature', 'stamp'],
     rules: { list: (u) => Boolean(u), view: (u) => Boolean(u), create: (u) => u?.role === 'super_admin', update: (u) => u?.role === 'super_admin', delete: () => false },

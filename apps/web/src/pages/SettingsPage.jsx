@@ -48,6 +48,7 @@ function EmailCard() {
       setCfg(c); setDefaults(d);
       const v = {};
       TEMPLATE_FIELDS.forEach(([sf, bf, type]) => { v[sf] = c?.[sf] || d?.[type]?.subject || ''; v[bf] = c?.[bf] || d?.[type]?.body || ''; });
+      v.company_inbox = c?.company_inbox || '';
       setTpl(v);
     });
   }, []);
@@ -66,7 +67,7 @@ function EmailCard() {
   };
   const reset = (type, sf, bf) => setTpl((p) => ({ ...p, [sf]: defaults?.[type]?.subject || '', [bf]: defaults?.[type]?.body || '' }));
   return (
-    <SectionCard icon={Mail} title="Email" description="Quotations and invoices are emailed from the company address with the PDF attached. A document is emailed automatically when it is marked Sent and the client has an email in the system. Staff also get password-reset links by email.">
+    <SectionCard icon={Mail} title="Email" description="Quotations and invoices are emailed from the company address with the PDF attached. A document is emailed only when you click Send and choose email. Staff also get password-reset links by email.">
       <div className="flex flex-wrap items-center gap-3">
         <span className={`rounded-full px-3 py-1 text-xs font-semibold ${on ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{on === null ? 'Checking…' : on ? 'Email is on' : 'Email is off: nothing is emailed yet'}</span>
         <button type="button" onClick={test} disabled={busy} className="flex items-center gap-1.5 rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-secondary disabled:opacity-60">
@@ -74,6 +75,11 @@ function EmailCard() {
         </button>
       </div>
       <div className="mt-6 space-y-6">
+        <div className="space-y-2">
+          <h4 className="text-sm font-semibold">Company inbox (sales)</h4>
+          <input type="email" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" placeholder="sales@yourcompany.com" value={tpl.company_inbox || ''} onChange={(e) => setTpl((p) => ({ ...p, company_inbox: e.target.value.trim() }))} aria-label="Company inbox" />
+          <p className="text-xs text-muted-foreground">Gets a CC of every email the system sends, and receives the clients’ replies. Clients can see this address. Password-reset and test emails are never copied. Leave empty to switch off. Saved with the button below.</p>
+        </div>
         <p className="rounded-lg bg-secondary px-3 py-2 text-xs text-muted-foreground">
           Every email starts with <b>“Dear RUNHTec Customer,”</b> (added automatically if removed). Words in curly brackets are filled in for each document:
           {' '}<code>{'{number}'}</code> <code>{'{total}'}</code> <code>{'{valid_until}'}</code> <code>{'{due_date}'}</code> <code>{'{company_phone}'}</code> <code>{'{company_email}'}</code> <code>{'{app_link}'}</code>
@@ -205,6 +211,7 @@ export default function SettingsPage() {
     show_stamp: true,
     invoice_footer_text: 'Thank you for your business.',
     quote_next_steps: QUOTE_NEXT_STEPS,
+    company_inbox: '',
     default_terms_conditions: DEFAULT_TERMS,
     default_payment_instructions: DEFAULT_PAYMENT_INSTRUCTIONS,
     default_contingency: 10,
@@ -244,6 +251,7 @@ export default function SettingsPage() {
             show_stamp: rec.show_stamp !== false,
             invoice_footer_text: rec.invoice_footer_text || 'Thank you for your business.',
             quote_next_steps: rec.quote_next_steps || QUOTE_NEXT_STEPS,
+            company_inbox: rec.company_inbox || '',
             default_terms_conditions: rec.default_terms_conditions || DEFAULT_TERMS,
             default_payment_instructions: rec.default_payment_instructions || DEFAULT_PAYMENT_INSTRUCTIONS,
             default_contingency: rec.default_contingency ?? 10,

@@ -93,7 +93,7 @@ router.post('/users/request-password-reset', async (req, res) => {
       closing: ["If you did not request this, you can ignore this email. Your password will not change."],
       signoff: 'Kind regards,\nRUNHTec Contractors Ltd',
     });
-    const sent = await sendEmail({ to: email, subject: 'Reset your RUNHTec password', text: m.text, html: m.html });
+    const sent = await sendEmail({ to: email, subject: 'Reset your RUNHTec password', text: m.text, html: m.html, noCopy: true });
     if (!sent) console.log(`[password-reset] email not sent (email not set up) for ${email}`);
   }
   res.status(200).json({});
