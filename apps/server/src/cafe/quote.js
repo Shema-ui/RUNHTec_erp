@@ -28,15 +28,15 @@ function cleanItems(list) {
   });
 }
 
-// The discount comes off first and tax is charged on what is left, in the order the quotation shows them.
+// Worked out as RUNHTec's quotations are: tax on the subtotal, then the discount comes off.
 function totals(items, discount, rate) {
   const subtotal = round2(items.reduce((s, i) => s + i.amount, 0));
   const discount_amount = amount(discount, 'Discount');
   if (subtotal > MAX) throw new ValidationError('The quotation total is too large.');
   if (discount_amount > subtotal) throw new ValidationError('The discount cannot be more than the subtotal.');
   const tax_rate = amount(rate, 'Tax', 100);
-  const tax_amount = round2(((subtotal - discount_amount) * tax_rate) / 100);
-  return { subtotal, discount_amount, tax_rate, tax_amount, total: round2(subtotal - discount_amount + tax_amount) };
+  const tax_amount = round2((subtotal * tax_rate) / 100);
+  return { subtotal, discount_amount, tax_rate, tax_amount, total: round2(subtotal + tax_amount - discount_amount) };
 }
 
 // A sent quotation past its date is shown as expired. It is worked out when read, so extending the date reopens it.

@@ -7,9 +7,9 @@ test('line amounts are worked out by the server, and empty lines are dropped', (
   assert.deepStrictEqual(items, [{ description: 'Lunch', quantity: 40, unit_price: 4500, amount: 180000 }]);
 });
 
-test('tax is charged after the discount', () => {
+test('tax is charged on the subtotal, as on RUNHTec quotations', () => {
   assert.deepStrictEqual(totals([{ amount: 180000 }], 30000, 18), {
-    subtotal: 180000, discount_amount: 30000, tax_rate: 18, tax_amount: 27000, total: 177000,
+    subtotal: 180000, discount_amount: 30000, tax_rate: 18, tax_amount: 32400, total: 182400,
   });
 });
 

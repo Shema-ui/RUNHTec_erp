@@ -22,6 +22,6 @@ export const lineAmount = (i) => round2((Number(i.quantity) || 0) * (Number(i.un
 export function quoteTotals(items, discount, rate) {
   const subtotal = round2(items.reduce((s, i) => s + (i.description.trim() ? lineAmount(i) : 0), 0));
   const off = Number(discount) || 0;
-  const tax = round2(((subtotal - off) * (Number(rate) || 0)) / 100);
+  const tax = round2((subtotal * (Number(rate) || 0)) / 100);
   return { subtotal, tax, total: round2(subtotal - off + tax) };
 }

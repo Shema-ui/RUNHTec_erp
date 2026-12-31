@@ -51,7 +51,7 @@ export function CafeQuotations() {
         <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-sm">
           <table className="w-full">
             <thead className="border-b border-border"><tr>
-              <th className={th}>Number</th><th className={th}>Customer</th><th className={`${th} hidden sm:table-cell`}>Event date</th>
+              <th className={th}>Number</th><th className={th}>Customer</th>
               <th className={`${th} hidden sm:table-cell`}>Valid until</th><th className={`${th} text-right`}>Total</th><th className={th}>Status</th>
             </tr></thead>
             <tbody className="divide-y divide-border">
@@ -59,7 +59,6 @@ export function CafeQuotations() {
                 <tr key={q.id} className="hover:bg-secondary/40">
                   <td className={td}><Link to={`/cafe/quotations/${q.id}`} className="whitespace-nowrap font-semibold text-primary hover:underline">{q.number}</Link></td>
                   <td className={td}>{q.bill_to_name}{q.bill_to_company && <span className="block text-xs text-muted-foreground">{q.bill_to_company}</span>}</td>
-                  <td className={`${td} hidden sm:table-cell`}>{fmtDate(q.event_date) || '—'}</td>
                   <td className={`${td} hidden sm:table-cell`}>{fmtDate(q.valid_until) || '—'}</td>
                   <td className={`${td} whitespace-nowrap text-right font-medium`}>{formatMoney(q.total, q.currency)}</td>
                   <td className={td}><Pill info={CAFE_STATUSES[q.status]} /></td>

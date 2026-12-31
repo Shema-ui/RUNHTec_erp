@@ -178,8 +178,6 @@ function quoteIn(b) {
     bill_to_phone: text(b.bill_to_phone, 'Phone', 60),
     bill_to_email: email(b.bill_to_email),
     bill_to_address: text(b.bill_to_address, 'Address', 300),
-    event_date: v.optionalDate(b.event_date, 'Event date'),
-    guests: v.optionalWhole(b.guests, 'Number of guests', 1, 100000),
     valid_until: v.optionalDate(b.valid_until, 'Valid until'),
     currency: currency(b.currency),
     ...totals(items, b.discount_amount, b.tax_rate),
@@ -203,7 +201,7 @@ async function customerFor(conn, wantedId, data) {
 
 router.get('/quotations', wrap(async (req, res) => {
   const [rows] = await pool.query(
-    `SELECT id, number, customer, bill_to_name, bill_to_company, event_date, valid_until, currency, total, status, created
+    `SELECT id, number, customer, bill_to_name, bill_to_company, valid_until, currency, total, status, created
      FROM cafe_quotations ORDER BY created DESC, number DESC`
   );
   const today = todayKigali();

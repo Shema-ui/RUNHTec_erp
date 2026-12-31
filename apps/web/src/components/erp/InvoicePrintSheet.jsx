@@ -17,8 +17,8 @@ export const QUOTE_NEXT_STEPS = `1. Review this quotation. If anything needs to 
 
 const label = { fontSize: '10px', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: MUTED, marginBottom: '6px' };
 
-// Avelou Cafe passes its own accent colour, extra detail lines and no zero-tax line.
-export default function InvoicePrintSheet({ kind = 'invoice', inv, cfg, items, currency, companyName, logoSrc, signatureSrc, stampSrc, paidSoFar = 0, balance = 0, fmt, accent: ACCENT = DEFAULT_ACCENT, details = [], hideZeroTax = false }) {
+// Avelou Cafe uses the same sheet with its own accent colour.
+export default function InvoicePrintSheet({ kind = 'invoice', inv, cfg, items, currency, companyName, logoSrc, signatureSrc, stampSrc, paidSoFar = 0, balance = 0, fmt, accent: ACCENT = DEFAULT_ACCENT }) {
   const isQuote = kind === 'quote';
   const title = isQuote ? 'QUOTE' : 'INVOICE';
   const docNumber = isQuote ? inv.number : inv.invoice_number;
@@ -71,7 +71,6 @@ export default function InvoicePrintSheet({ kind = 'invoice', inv, cfg, items, c
           {!isQuote && <div style={{ color: MUTED }}>Payment terms: <span style={{ color: INK }}>{inv.payment_terms || '—'}</span></div>}
           {!isQuote && due && <div style={{ color: MUTED }}>Due date: <span style={{ color: INK }}>{due}</span></div>}
           {isQuote && validUntil && <div style={{ color: MUTED }}>Valid until: <span style={{ color: INK }}>{validUntil}</span></div>}
-          {details.map(([k, val]) => <div key={k} style={{ color: MUTED }}>{k}: <span style={{ color: INK }}>{val}</span></div>)}
         </div>
       </div>
 
@@ -101,7 +100,7 @@ export default function InvoicePrintSheet({ kind = 'invoice', inv, cfg, items, c
       <div style={{ marginLeft: 'auto', width: '300px', marginTop: '14px' }}>
         {totalRow('Subtotal', fmt(inv.subtotal, currency))}
         {Number(inv.discount_amount) > 0 && totalRow('Discount', `-${fmt(inv.discount_amount, currency)}`)}
-        {!(hideZeroTax && !Number(inv.tax_rate)) && totalRow(`Tax (${inv.tax_rate ?? 0}%)`, fmt(inv.tax_amount || 0, currency))}
+        {totalRow(`Tax (${inv.tax_rate ?? 0}%)`, fmt(inv.tax_amount || 0, currency))}
         {totalRow('Total', fmt(inv.total, currency), true)}
         {!isQuote && Number(paidSoFar) > 0 && totalRow('Paid', `-${fmt(paidSoFar, currency)}`)}
         {!isQuote && Number(paidSoFar) > 0 && totalRow('Balance due', fmt(balance, currency), true)}

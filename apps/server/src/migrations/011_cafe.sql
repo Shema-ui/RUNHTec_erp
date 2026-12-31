@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS cafe_settings (
   logo MEDIUMTEXT NULL,
   brand_color CHAR(7) NOT NULL DEFAULT '#5A1420',
   currency VARCHAR(10) NOT NULL DEFAULT 'RWF',
-  tax_rate DECIMAL(5,2) NOT NULL DEFAULT 0,
+  tax_rate DECIMAL(5,2) NOT NULL DEFAULT 18,
   valid_days SMALLINT UNSIGNED NOT NULL DEFAULT 30,
   next_steps TEXT NULL,
   terms TEXT NULL,
@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS cafe_settings (
   updated DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-INSERT IGNORE INTO cafe_settings (id, name, tagline) VALUES ('avelou', 'Avelou Cafe', 'café · kitchen · bar');
+INSERT IGNORE INTO cafe_settings (id, name, tagline, phone, email)
+VALUES ('avelou', 'Avelou Cafe', 'café · kitchen · bar', '0770850352', 'contact@avelou.com');
 
 CREATE TABLE IF NOT EXISTS cafe_customers (
   id VARCHAR(20) PRIMARY KEY,
@@ -60,8 +61,6 @@ CREATE TABLE IF NOT EXISTS cafe_quotations (
   bill_to_phone VARCHAR(60) NOT NULL DEFAULT '',
   bill_to_email VARCHAR(200) NOT NULL DEFAULT '',
   bill_to_address VARCHAR(300) NOT NULL DEFAULT '',
-  event_date DATE NULL,
-  guests INT UNSIGNED NULL,
   valid_until DATE NULL,
   currency VARCHAR(10) NOT NULL DEFAULT 'RWF',
   items JSON NOT NULL,

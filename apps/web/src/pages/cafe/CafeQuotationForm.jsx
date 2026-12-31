@@ -10,7 +10,7 @@ import { lineAmount, quoteTotals } from '@/lib/cafe';
 import { BackLink, Card, Empty, Field, Loading, inputCls, textareaCls, btnPrimary, btnLine, todayISO } from '@/components/erp/kit';
 
 const line = (i = {}) => ({ key: crypto.randomUUID(), description: '', quantity: 1, unit_price: '', ...i });
-const NEW = { customer: '', bill_to_name: '', bill_to_company: '', bill_to_phone: '', bill_to_email: '', bill_to_address: '', event_date: '', guests: '', discount_amount: 0, notes: '' };
+const NEW = { customer: '', bill_to_name: '', bill_to_company: '', bill_to_phone: '', bill_to_email: '', bill_to_address: '', discount_amount: 0, notes: '' };
 
 export default function CafeQuotationForm() {
   const { id } = useParams();
@@ -101,10 +101,8 @@ export default function CafeQuotationForm() {
       </Card>
 
       <Card title="Details">
-        <div className="grid gap-4 sm:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2">
           {input('valid_until', 'Valid until', { type: 'date' })}
-          {input('event_date', 'Event date (optional)', { type: 'date' })}
-          {input('guests', 'Guests (optional)', { type: 'number', min: 1 })}
           <Field label="Currency">
             <select className={inputCls} aria-label="Currency" value={form.currency} onChange={(e) => set('currency', e.target.value)}>{CURRENCIES.map((c) => <option key={c.value} value={c.value}>{c.value}</option>)}</select>
           </Field>
@@ -134,7 +132,7 @@ export default function CafeQuotationForm() {
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between"><dt className="text-muted-foreground">Subtotal</dt><dd>{money(sums.subtotal)}</dd></div>
             {Number(form.discount_amount) > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">Discount</dt><dd>-{money(form.discount_amount)}</dd></div>}
-            {Number(form.tax_rate) > 0 && <div className="flex justify-between"><dt className="text-muted-foreground">Tax ({form.tax_rate}%)</dt><dd>{money(sums.tax)}</dd></div>}
+            <div className="flex justify-between"><dt className="text-muted-foreground">Tax ({Number(form.tax_rate) || 0}%)</dt><dd>{money(sums.tax)}</dd></div>
             <div className="flex justify-between border-t border-border pt-2 text-base font-bold"><dt>Total</dt><dd>{money(sums.total)}</dd></div>
           </dl>
         </div>
