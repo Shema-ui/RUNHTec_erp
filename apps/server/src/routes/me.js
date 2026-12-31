@@ -45,8 +45,8 @@ router.get('/backup', requireAuth, async (req, res) => {
       const [rows] = await pool.query(`SELECT * FROM \`${def.table}\``);
       out.tables[name] = rows.map(({ password_hash, reset_token_hash, reset_token_expires, portal_token_hash, pin_hash, ...r }) => r);
     }
-    // Client app tables that aren't in the collection list.
-    for (const t of ['announcements', 'ratings']) {
+    // Client app and Avelou Cafe tables that aren't in the collection list.
+    for (const t of ['announcements', 'ratings', 'cafe_settings', 'cafe_customers', 'cafe_items', 'cafe_quotations']) {
       try { const [rows] = await pool.query(`SELECT * FROM \`${t}\``); out.tables[t] = rows; } catch (_) { /* not created yet */ }
     }
     const stamp = new Date().toISOString().slice(0, 10);

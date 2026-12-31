@@ -94,6 +94,8 @@ async function main() {
   app.use('/api/onboarding', require('./routes/onboarding'));
   app.use('/api/work-history', require('./routes/workHistory'));
   app.use('/api/receipts', require('./routes/receipts'));
+  // Avelou Cafe: a separate business with its own customers, menu items and quotations.
+  app.use('/api/cafe', require('./routes/cafe'));
   // Fleet module: gated to /api/fleet paths, with its own error messages.
   app.use(require('./routes/fleet'));
 

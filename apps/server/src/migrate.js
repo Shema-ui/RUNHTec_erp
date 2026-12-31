@@ -402,6 +402,8 @@ async function runMigrations() {
     }
     // Fleet module access, granted by an administrator. Admins always have access without this flag.
     await ensureColumn(conn, 'users', 'can_manage_fleet', 'TINYINT(1) NOT NULL DEFAULT 0');
+    // Avelou Cafe access, granted the same way.
+    await ensureColumn(conn, 'users', 'can_manage_cafe', 'TINYINT(1) NOT NULL DEFAULT 0');
   } finally {
     conn.release();
   }

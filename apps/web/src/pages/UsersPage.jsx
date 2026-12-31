@@ -91,13 +91,13 @@ export default function UsersPage() {
     load();
   }, []);
 
-  // Fleet module access (see server fleet/access.js). Admins always have it, so the switch is for other roles.
-  const toggleFleet = async (u) => {
-    const next = Number(u.can_manage_fleet) === 1 ? 0 : 1;
+  // Sections granted per person: Fleet and Avelou Cafe. Admins always have them, so the switch is for other roles.
+  const toggleSection = async (u, field, name) => {
+    const next = Number(u[field]) === 1 ? 0 : 1;
     try {
-      await pb.collection('users').update(u.id, { can_manage_fleet: next });
-      logActivity(next ? 'Allowed fleet access' : 'Removed fleet access', u.email);
-      toast({ title: next ? 'Fleet access granted' : 'Fleet access removed', description: u.email });
+      await pb.collection('users').update(u.id, { [field]: next });
+      logActivity(next ? `Allowed ${name} access` : `Removed ${name} access`, u.email);
+      toast({ title: next ? `${name} access granted` : `${name} access removed`, description: u.email });
       load();
     } catch (err) { toast({ title: 'Action failed', description: err.message, variant: 'destructive' }); }
   };
@@ -174,6 +174,7 @@ export default function UsersPage() {
                 <th className="px-5 py-3 font-semibold">Profile</th>
                 <th className="px-5 py-3 font-semibold">Uploads</th>
                 <th className="px-5 py-3 font-semibold">Fleet</th>
+                <th className="px-5 py-3 font-semibold">Avelou Cafe</th>
                 <th className="px-5 py-3 text-right font-semibold">Actions</th>
               </tr>
             </thead>
@@ -181,14 +182,14 @@ export default function UsersPage() {
               {loading ? (
                 Array.from({ length: 3 }).map((_, i) => (
                   <tr key={i}>
-                    <td className="px-5 py-4" colSpan={8}>
+                    <td className="px-5 py-4" colSpan={10}>
                       <div className="h-5 w-full animate-pulse rounded bg-secondary" />
                     </td>
                   </tr>
                 ))
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-5 py-12 text-center text-muted-foreground">
+                  <td colSpan={10} className="px-5 py-12 text-center text-muted-foreground">
                     No users match your search.
                   </td>
                 </tr>
@@ -230,14 +231,16 @@ export default function UsersPage() {
                           </button>
                         )}
                       </td>
-                      <td className="px-5 py-3.5">
-                        {isSuper || u.role === 'admin' ? <span className="text-xs text-muted-foreground">Always</span> : (
-                          <button onClick={() => toggleFleet(u)} role="switch" aria-checked={Number(u.can_manage_fleet) === 1} aria-label={`Fleet access for ${u.email}`}
-                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${Number(u.can_manage_fleet) === 1 ? 'bg-primary' : 'bg-slate-300'}`}>
-                            <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${Number(u.can_manage_fleet) === 1 ? 'translate-x-5' : 'translate-x-0.5'}`} />
-                          </button>
-                        )}
-                      </td>
+                      {[['can_manage_fleet', 'Fleet'], ['can_manage_cafe', 'Avelou Cafe']].map(([field, name]) => (
+                        <td key={field} className="px-5 py-3.5">
+                          {isSuper || u.role === 'admin' ? <span className="text-xs text-muted-foreground">Always</span> : (
+                            <button onClick={() => toggleSection(u, field, name)} role="switch" aria-checked={Number(u[field]) === 1} aria-label={`${name} access for ${u.email}`}
+                              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${Number(u[field]) === 1 ? 'bg-primary' : 'bg-slate-300'}`}>
+                              <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${Number(u[field]) === 1 ? 'translate-x-5' : 'translate-x-0.5'}`} />
+                            </button>
+                          )}
+                        </td>
+                      ))}
                       <td className="px-5 py-3.5 text-right">
                         {isSelf ? (
                           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">

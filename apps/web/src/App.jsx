@@ -33,6 +33,10 @@ import FleetLayout from '@/pages/fleet/FleetLayout';
 import { FleetDashboard, FleetMotorcycles, FleetRiders, FleetPayments, FleetExpenses, FleetMaintenance, FleetReports } from '@/pages/fleet/FleetPages';
 import { FleetContracts, FleetContractDetail } from '@/pages/fleet/FleetContracts';
 import RiderPortalPage from '@/pages/fleet/RiderPortalPage';
+import CafeLayout from '@/pages/cafe/CafeLayout';
+import { CafeQuotations, CafeCustomers, CafeItems, CafeDetails } from '@/pages/cafe/CafePages';
+import CafeQuotationForm from '@/pages/cafe/CafeQuotationForm';
+import CafeQuotationView from '@/pages/cafe/CafeQuotationView';
 import SolarKitPage from '@/pages/ops/SolarKitPage';
 import VendorDetailPage from '@/pages/vendors/VendorDetailPage';
 import StaffProfilePage from '@/pages/StaffProfilePage';
@@ -114,6 +118,16 @@ function App() {
             <Route path="reports" element={<FleetReports />} />
             <Route path="contracts" element={<FleetContracts />} />
             <Route path="contracts/:id" element={<FleetContractDetail />} />
+          </Route>
+          {/* Avelou Cafe: a separate business with its own customers, menu items and quotations. */}
+          <Route path="/cafe" element={<Protected moduleKey="cafe"><CafeLayout /></Protected>}>
+            <Route index element={<CafeQuotations />} />
+            <Route path="quotations/new" element={<CafeQuotationForm />} />
+            <Route path="quotations/:id" element={<CafeQuotationView />} />
+            <Route path="quotations/:id/edit" element={<CafeQuotationForm />} />
+            <Route path="customers" element={<CafeCustomers />} />
+            <Route path="items" element={<CafeItems />} />
+            <Route path="details" element={<CafeDetails />} />
           </Route>
           <Route path="/portal" element={<RequireAuth><PortalHomePage /></RequireAuth>} />
           <Route path="/portal/projects/:id" element={<RequireAuth><PortalProjectPage /></RequireAuth>} />

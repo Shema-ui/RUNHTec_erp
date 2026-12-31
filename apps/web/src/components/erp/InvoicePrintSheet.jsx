@@ -7,7 +7,7 @@ const INK = '#1f2937';
 const MUTED = '#6b7280';
 const RULE = '#d1d5db';
 const TINT = '#f3f4f6';
-const ACCENT = '#881946';
+const DEFAULT_ACCENT = '#881946';
 
 // Shown on quotations in place of bank details. Editable in Settings.
 export const QUOTE_NEXT_STEPS = `1. Review this quotation. If anything needs to change, we will gladly adjust it.
@@ -17,7 +17,8 @@ export const QUOTE_NEXT_STEPS = `1. Review this quotation. If anything needs to 
 
 const label = { fontSize: '10px', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: MUTED, marginBottom: '6px' };
 
-export default function InvoicePrintSheet({ kind = 'invoice', inv, cfg, items, currency, companyName, logoSrc, signatureSrc, stampSrc, paidSoFar = 0, balance = 0, fmt }) {
+// Avelou Cafe uses the same sheet with its own accent colour.
+export default function InvoicePrintSheet({ kind = 'invoice', inv, cfg, items, currency, companyName, logoSrc, signatureSrc, stampSrc, paidSoFar = 0, balance = 0, fmt, accent: ACCENT = DEFAULT_ACCENT }) {
   const isQuote = kind === 'quote';
   const title = isQuote ? 'QUOTE' : 'INVOICE';
   const docNumber = isQuote ? inv.number : inv.invoice_number;
