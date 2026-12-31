@@ -7,17 +7,17 @@ const INK = '#1f2937';
 const MUTED = '#6b7280';
 const RULE = '#d1d5db';
 const TINT = '#f3f4f6';
-const ACCENT = '#881946';
+const DEFAULT_ACCENT = '#881946';
 
 // Shown on quotations in place of bank details. Editable in Settings.
 export const QUOTE_NEXT_STEPS = `1. Review this quotation. If anything needs to change, we will gladly adjust it.
 2. Approve it in the My RUNHTec app (if we sent it to your app), or reply to our email or call us.
-3. Once approved, we will send your invoice with the payment details.
-4. Please use the invoice number as your payment reference.`;
+3. Once approved, we will send your invoice with the payment details.`;
 
 const label = { fontSize: '10px', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: MUTED, marginBottom: '6px' };
 
-export default function InvoicePrintSheet({ kind = 'invoice', inv, cfg, items, currency, companyName, logoSrc, signatureSrc, stampSrc, paidSoFar = 0, balance = 0, fmt }) {
+// Avelou Cafe passes its own accent colour, extra detail lines, no next steps and no zero-tax line.
+export default function InvoicePrintSheet({ kind = 'invoice', inv, cfg, items, currency, companyName, logoSrc, signatureSrc, stampSrc, paidSoFar = 0, balance = 0, fmt, accent: ACCENT = DEFAULT_ACCENT, details = [], nextSteps = true, hideZeroTax = false }) {
   const isQuote = kind === 'quote';
   const title = isQuote ? 'QUOTE' : 'INVOICE';
   const docNumber = isQuote ? inv.number : inv.invoice_number;
@@ -70,6 +70,7 @@ export default function InvoicePrintSheet({ kind = 'invoice', inv, cfg, items, c
           {!isQuote && <div style={{ color: MUTED }}>Payment terms: <span style={{ color: INK }}>{inv.payment_terms || '—'}</span></div>}
           {!isQuote && due && <div style={{ color: MUTED }}>Due date: <span style={{ color: INK }}>{due}</span></div>}
           {isQuote && validUntil && <div style={{ color: MUTED }}>Valid until: <span style={{ color: INK }}>{validUntil}</span></div>}
+          {details.map(([k, val]) => <div key={k} style={{ color: MUTED }}>{k}: <span style={{ color: INK }}>{val}</span></div>)}
         </div>
       </div>
 
@@ -99,7 +100,7 @@ export default function InvoicePrintSheet({ kind = 'invoice', inv, cfg, items, c
       <div style={{ marginLeft: 'auto', width: '300px', marginTop: '14px' }}>
         {totalRow('Subtotal', fmt(inv.subtotal, currency))}
         {Number(inv.discount_amount) > 0 && totalRow('Discount', `-${fmt(inv.discount_amount, currency)}`)}
-        {totalRow(`Tax (${inv.tax_rate ?? 0}%)`, fmt(inv.tax_amount || 0, currency))}
+        {!(hideZeroTax && !Number(inv.tax_rate)) && totalRow(`Tax (${inv.tax_rate ?? 0}%)`, fmt(inv.tax_amount || 0, currency))}
         {totalRow('Total', fmt(inv.total, currency), true)}
         {!isQuote && Number(paidSoFar) > 0 && totalRow('Paid', `-${fmt(paidSoFar, currency)}`)}
         {!isQuote && Number(paidSoFar) > 0 && totalRow('Balance due', fmt(balance, currency), true)}
@@ -118,7 +119,7 @@ export default function InvoicePrintSheet({ kind = 'invoice', inv, cfg, items, c
           )}
         </div>
       </div>
-      {isQuote && (
+      {isQuote && nextSteps && (
         <div style={{ background: TINT, borderLeft: `3px solid ${ACCENT}`, borderRadius: '4px', padding: '12px 16px', pageBreakInside: 'avoid' }}>
           <div style={{ ...label, color: ACCENT }}>What happens next</div>
           <div style={{ whiteSpace: 'pre-line' }}>{String(cfg.quote_next_steps || '').trim() || (inv.business === 'orvio' ? QUOTE_NEXT_STEPS.replace('My RUNHTec app', 'client app') : QUOTE_NEXT_STEPS)}</div>

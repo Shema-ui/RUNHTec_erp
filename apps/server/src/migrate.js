@@ -402,6 +402,16 @@ async function runMigrations() {
     }
     // Fleet module access, granted by an administrator. Admins always have access without this flag.
     await ensureColumn(conn, 'users', 'can_manage_fleet', 'TINYINT(1) NOT NULL DEFAULT 0');
+    // Avelou Cafe access, granted the same way.
+    await ensureColumn(conn, 'users', 'can_manage_cafe', 'TINYINT(1) NOT NULL DEFAULT 0');
+    // Quotations carry no payment information. Where Settings still holds the old standard "What happens next"
+    // text (it ended with a payment reference line), clear it so the new standard text is used. Edited text is kept.
+    await conn.query("UPDATE company_settings SET quote_next_steps = '' WHERE quote_next_steps = ?", [
+      `1. Review this quotation. If anything needs to change, we will gladly adjust it.
+2. Approve it in the My RUNHTec app (if we sent it to your app), or reply to our email or call us.
+3. Once approved, we will send your invoice with the payment details.
+4. Please use the invoice number as your payment reference.`,
+    ]);
   } finally {
     conn.release();
   }
