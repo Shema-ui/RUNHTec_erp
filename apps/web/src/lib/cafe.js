@@ -3,6 +3,11 @@
 export const CAFE_LOGO = '/avelou-logo.png'; // used unless another logo is uploaded in Cafe details
 export const CAFE_BRAND = '#5A1420';
 
+// "What happens next" on the quotation, as RUNHTec's has, until other wording is saved in Cafe details.
+export const CAFE_NEXT_STEPS = `1. Review this quotation. If anything needs to change, we will gladly adjust it.
+2. To approve it, reply to our message or call us.
+3. Once approved, we will send your invoice with the payment details.`;
+
 export const CAFE_STATUSES = {
   draft: { label: 'Draft', cls: 'bg-slate-100 text-slate-600' },
   sent: { label: 'Sent', cls: 'bg-blue-50 text-blue-700' },

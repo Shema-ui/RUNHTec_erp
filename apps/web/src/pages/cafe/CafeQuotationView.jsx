@@ -7,7 +7,7 @@ import pb from '@/lib/pocketbaseClient';
 import { useToast } from '@/hooks/use-toast';
 import { formatMoney } from '@/lib/money';
 import { savePdf } from '@/lib/pdfExport';
-import { CAFE_LOGO, CAFE_STATUSES } from '@/lib/cafe';
+import { CAFE_LOGO, CAFE_NEXT_STEPS, CAFE_STATUSES } from '@/lib/cafe';
 import InvoicePrintSheet from '@/components/erp/InvoicePrintSheet';
 import { BackLink, Empty, Loading, Modal, Pill, btnDanger, btnLine, btnPrimary, fmtDate } from '@/components/erp/kit';
 
@@ -48,6 +48,7 @@ export default function CafeQuotationView() {
   const cfg = {
     company_tagline: cafe.tagline, company_address: cafe.address, company_phone: cafe.phone, company_email: cafe.email,
     company_website: cafe.website, company_registration_number: cafe.tin, invoice_footer_text: cafe.footer,
+    quote_next_steps: cafe.next_steps || CAFE_NEXT_STEPS,
   };
   const details = [quote.event_date && ['Event date', fmtDate(quote.event_date)], quote.guests && ['Guests', quote.guests]].filter(Boolean);
 
@@ -72,7 +73,7 @@ export default function CafeQuotationView() {
         <div id="cafe-quote" className="mx-auto w-[794px]">
           <InvoicePrintSheet
             kind="quote" inv={quote} cfg={cfg} items={quote.items} currency={quote.currency} companyName={cafe.name} logoSrc={cafe.logo || CAFE_LOGO}
-            fmt={formatMoney} accent={cafe.brand_color} details={details} nextSteps={false} hideZeroTax
+            fmt={formatMoney} accent={cafe.brand_color} details={details} hideZeroTax
           />
         </div>
       </div>

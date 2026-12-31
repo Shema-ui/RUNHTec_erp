@@ -59,6 +59,7 @@ router.patch('/settings', wrap(async (req, res) => {
     currency: currency(b.currency),
     tax_rate: amount(b.tax_rate, 'Tax', 100),
     valid_days: v.whole(b.valid_days, 'Days a quotation stays valid', 1, 365),
+    next_steps: v.optionalText(b.next_steps, 'What happens next', 5000),
     terms: v.optionalText(b.terms, 'Terms', 5000),
     footer: text(b.footer, 'Footer', 300),
   };

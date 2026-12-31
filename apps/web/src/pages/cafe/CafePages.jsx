@@ -8,7 +8,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { formatMoney, CURRENCIES } from '@/lib/money';
 import { toBase64Image } from '@/lib/pdfExport';
-import { CAFE_LOGO, CAFE_STATUSES } from '@/lib/cafe';
+import { CAFE_LOGO, CAFE_NEXT_STEPS, CAFE_STATUSES } from '@/lib/cafe';
 import {
   Field, inputCls, textareaCls, btnPrimary, btnLine, btnDanger, Pill, Card, Empty, Loading, SearchBox, FilterSelect, Toolbar, Modal, fmtDate,
 } from '@/components/erp/kit';
@@ -250,6 +250,7 @@ export function CafeDetails() {
               </div>
             </Field>
             <Field label="Colour"><input type="color" aria-label="Colour" value={form.brand_color} onChange={(e) => set('brand_color', e.target.value)} className="h-10 w-20 rounded-lg border border-border bg-background p-1" /></Field>
+            <Field label="What happens next" hint="No payment details here: they go on the invoice." className="sm:col-span-2"><textarea className={textareaCls} rows={4} aria-label="What happens next" value={form.next_steps ?? CAFE_NEXT_STEPS} onChange={(e) => set('next_steps', e.target.value)} /></Field>
           </div>
         </Card>
         <Card title="Starting values for new quotations">
